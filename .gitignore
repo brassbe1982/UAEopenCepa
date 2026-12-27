@@ -1,0 +1,15 @@
+.Rproj.user
+.Rhistory
+.RData
+*.Rcheck
+*.tar.gz
+docs/
+
+# GTAP data, accounts and platform folders never belong here
+*.har
+*.sqlite*
+platform/
+
+# The invented run that comes with the package is the only .rds file
+*.rds
+!inst/extdata/example_result.rds

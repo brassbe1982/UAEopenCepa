@@ -1,0 +1,7 @@
+bibentry("Manual",
+  title = "UAEopenCepa: Dynamic General Equilibrium Analysis of Trade Agreements",
+  author = person("Ibrahim", "Niankara"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  header = "To cite the package in publications, use:",
+  footer = "With GTAP data or GTAP's models, cite these too. The function build_dataset() and the reports name them.")

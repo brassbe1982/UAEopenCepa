@@ -1,0 +1,107 @@
+---
+title: "A trade agreement from start to report"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{A trade agreement from start to report}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4)
+quiet <- function(...) NULL
+```
+
+This tutorial runs a trade agreement on a small invented economy. It needs no other data and
+no other software. All countries and figures are invented.
+
+```{r}
+library(UAEopenCepa)
+economy <- example_dataset(years = 2025:2030)
+economy
+economy$labels[economy$sets$reg]
+```
+
+Alba is the country under study. It is small, exports oil, and has many migrant workers.
+Boreal is a larger neighbour with higher tariffs. These are the tariffs each charges on the
+other's goods, in percent:
+
+```{r}
+cbind(alba_charges = economy$tariff[, "boreal", "alba"],
+      boreal_charges = economy$tariff[, "alba", "boreal"])
+```
+
+## The baseline
+
+The baseline is the future without an agreement. It follows given growth of population and of
+output for each person.
+
+```{r}
+baseline <- run_baseline(economy, 2025:2030, progress = quiet)
+round(sapply(baseline$levels, `[[`, "gdp"))
+```
+
+## The agreement
+
+An agreement is a table of cuts. Here both countries remove all tariffs in three equal steps
+from 2026.
+
+```{r}
+cuts <- rbind(
+  tariff_schedule("boreal", "alba", start = 2026, phase_in = 3),
+  tariff_schedule("alba", "boreal", start = 2026, phase_in = 3))
+run <- run_model(economy, baseline, cuts, "Free trade", progress = quiet)
+run
+```
+
+GDP rises by more than GDP for each person, because the agreement raises wages and more migrant
+workers come. The income of nationals is a third view of the same agreement. Read the three
+together: none of them alone says who gains.
+
+## Tables
+
+`run$results` has every figure by measure, year, region, sector and partner.
+`sector_table()` and `results_table()` put them in readable tables.
+
+```{r}
+knitr::kable(sector_table(run, "alba", 2030))
+```
+
+```{r, fig.alt = "Line chart of the change in the exports of Alba and Boreal from 2025 to 2030"}
+d <- run$results
+d <- d[d$measure == "exports" & d$region %in% c("alba", "boreal"), ]
+wide <- tapply(d$percent, list(d$year, d$region), sum)
+matplot(as.integer(rownames(wide)), wide, type = "b", pch = 19, lty = 1, xlab = "",
+        ylab = "Change in exports (%)")
+legend("topleft", c("Alba", "Boreal"), col = 1:2, pch = 19, bty = "n")
+```
+
+## More than tariffs
+
+`trade_cost_schedule()` lowers other costs of trade, such as waiting at the border, and
+`fdi_schedule()` raises investment between two countries. `agreement_levels()` builds four
+scenarios, each with one kind of change more than the one before.
+
+```{r}
+levels <- agreement_levels(cuts, economy, goods = 2, services = 3, investment = 21, phase_in = 3)
+runs <- lapply(names(levels), function(k) {
+  run_model(economy, baseline, levels[[k]], paste0("Alba-Boreal, ", k), progress = quiet)
+})
+sapply(setNames(runs, names(levels)), function(r) {
+  r <- r$results
+  round(r$percent[r$measure == "gdp" & r$region == "alba" & r$year == 2030], 2)
+})
+```
+
+The sizes of the last three are assumptions. Use your own estimates.
+
+## A report
+
+`write_report()` writes one to four runs to Word, PowerPoint, Excel or PDF, with tables,
+charts, the method, its limits and the sources. The PDF needs Chrome or Edge.
+
+```{r, eval = FALSE}
+write_report(list(run), "free-trade.docx", region = "alba", year = 2030)
+```
+
+Save runs with `save_run()` and read them again with `load_runs()`.

@@ -1,0 +1,100 @@
+---
+title: "How far can the results be trusted?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{How far can the results be trusted?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+quiet <- function(...) NULL
+```
+
+The results of a model depend on how strongly trade, investors and workers respond to prices.
+Nobody knows these responses exactly. This tutorial shows three ways to deal with that. All
+data here are invented.
+
+```{r}
+library(UAEopenCepa)
+```
+
+## Estimate a response
+
+`estimate_trade_response()` finds how much less a country buys from a partner when the duty is
+higher. It uses a Poisson regression with effects for each exporter and importer (Santos Silva
+and Tenreyro, 2006). Here the invented trade was made with elasticities of 3 and 6.
+
+```{r, eval = requireNamespace("fixest", quietly = TRUE)}
+set.seed(1)
+trade <- expand.grid(exporter = LETTERS[1:15], importer = LETTERS[1:15], sector = c("food", "cars"),
+                     stringsAsFactors = FALSE)
+trade <- trade[trade$exporter != trade$importer, ]
+trade$duty <- runif(nrow(trade), 0, 25)
+made <- c(food = 3, cars = 6)[trade$sector]
+trade$imports <- 1000 * (1 + trade$duty / 100)^-made * exp(rnorm(nrow(trade), sd = 0.3))
+estimate_trade_response(trade)
+```
+
+`estimate_investor_response()` does the same for foreign investment and taxes on profits.
+
+## Weaker and stronger responses
+
+`add_range()` prepares a baseline with all responses weaker and one with all stronger. A run
+with `range = TRUE` then shows the results of both.
+
+```{r}
+responses_table(example_result(), "alba", 2030)
+```
+
+These two are not the ends of a confidence interval. They are the results with the trade and
+investment settings one standard error down or up, and migrants at the ends of what a published
+study allows.
+
+## A range from many sets of responses
+
+`parameter_sets()` draws sets of responses, `solve_sets()` solves the agreement with each, and
+`result_range()` describes the results. With real data, use at least 30 sets and check
+`surface_error`: it should be small next to the width of the range.
+
+```{r}
+economy <- example_dataset(years = 2025:2027)
+cuts <- rbind(tariff_schedule("boreal", "alba", start = 2026),
+              tariff_schedule("alba", "boreal", start = 2026))
+set.seed(42)
+solved <- solve_sets(economy, cuts, 2025:2027, parameter_sets(9), progress = quiet)
+ranges <- result_range(solved, "alba", 2027)
+numbers <- vapply(ranges, is.numeric, NA)
+ranges[numbers] <- round(ranges[numbers], 3)
+ranges
+```
+
+The range covers only what is unknown about the responses. It leaves out doubts about the data,
+the growth projections and the form of the model.
+
+## Compare a model with history
+
+`score_forecasts()` compares forecasts of trade or investment between countries with what
+happened, and with a simple benchmark such as unchanged shares.
+
+```{r}
+countries <- c("a", "b", "c", "d")
+start <- matrix(c(0, 5, 3, 8, 2, 0, 4, 4, 6, 1, 0, 2, 3, 7, 5, 0), 4,
+                dimnames = list(countries, countries))
+actual <- start
+actual["b", "a"] <- 9
+model <- start
+model["b", "a"] <- 7
+set.seed(1)
+score_forecasts(list("Unchanged shares" = start, "Model" = model), actual, start)
+```
+
+With GTAP data for 2014 to 2023, none of the three models clearly beats unchanged shares. An
+agreement's effect is small next to everything else that happens in ten years. So use the models
+to compare a world with an agreement and one without it, not to forecast trade.
+
+## Reference
+
+Santos Silva, J. M. C., and Tenreyro, S. (2006). The Log of Gravity. *Review of Economics and
+Statistics*, 88(4), 641-658.

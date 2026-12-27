@@ -1,0 +1,30 @@
+url: https://brassbe1982.github.io/UAEopenCepa/
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#8B6914"
+navbar:
+  structure:
+    left: [intro, articles, reference, news]
+articles:
+- title: Tutorials
+  navbar: ~
+  contents: [uncertainty, schedules, own-data]
+reference:
+- title: Start here
+  contents: [example_dataset, example_result]
+- title: Run an agreement
+  contents: [tariff_schedule, run_baseline, run_model, closure_choice, fdi_link, agreement_levels, level_checks]
+- title: Results and reports
+  contents: [result-tables, write_report, save_run]
+- title: How far results can be trusted
+  contents: [add_range, parameter_sets, estimate_trade_response, score_forecasts]
+- title: Real data
+  contents: [build_dataset, build_gdyn_dataset, build_getabd_dataset, load_dataset, read_mapping, check_grouping, check_accounts, growth_from_ssp, correct_uae_oil]
+- title: Published tariff schedules
+  contents: [schedule_from_lines, join_schedules, convert_schedules]
+- title: The solver
+  desc: Read and solve any model written in the TABLO language.
+  contents: [tablo]
+- title: Background
+  contents: [related_publications]

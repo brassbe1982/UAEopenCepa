@@ -1,0 +1,1021 @@
+! ======================================================================== !
+! GETAB-D: The Global Economy, Trade, Assets and Bilateral-investment      !
+! Dynamic model. Version 0.3.1, for the platform.                          !
+! BRASS Digital Lab. Author: Ibrahim Niankara.                             !
+!                                                                          !
+! Written for this project from published equations: Corong et al. (2017)  !
+! for the static model, Aguiar et al. (2020) for the yearly dynamics, and !
+! Ianchovichina and McDougall (2000) for foreign ownership of capital.     !
+!                                                                          !
+! How this file differs in form from its two parents:                      !
+!  * All buyers (activities, household, government, investors) are one set,!
+!    USERS, with one set of purchase, price and tax equations.             !
+!  * Tax revenue is measured in USD million, not relative to income.       !
+!  * Who owns capital is stored as stocks of capital, not as income flows. !
+!  * Four switches choose the parent: DOWN, DLAG and IRUL below, and the   !
+!    price of saving, which follows IRUL.                                  !
+! New in GETAB-D: investment rule 2 (section 9b), in which the owners of   !
+! capital place their saving at home, in other regions and in the trust;   !
+! migrant workers and what they send home (section 11b, switch DMIG); and   !
+! state-held foreign assets fed by oil income (section 9c, switch DSTA).    !
+! Numbers in brackets refer to the document "GETAB-D: model equations".    !
+! Upper case: data in levels. Lower case: percentage changes, or changes   !
+! where a variable is declared with (change).                              !
+! ======================================================================== !
+
+File GETSETS # sets #;
+File GETDATA # base data #;
+File GETPARM # parameters and switches #;
+
+! ---- 1. Sets ----------------------------------------------------------- !
+Set REG   # regions # read elements from file GETSETS header "REG";
+Set COMM  # commodities # read elements from file GETSETS header "COMM";
+Set MARG  # transport commodities # read elements from file GETSETS header "MARG";
+Set ACTS  # activities # read elements from file GETSETS header "ACTS";
+Set FINL  # final buyers # (hhld, govt, invt);
+Set USERS # all buyers # = ACTS + FINL;
+Set ENDW  # primary factors # read elements from file GETSETS header "ENDW";
+Set ENDWM # factors that move freely between activities # read elements from file GETSETS header "ENDM";
+Set ENDWS # factors that move with a cost # read elements from file GETSETS header "ENDS";
+Set ENDWF # factors tied to an activity # read elements from file GETSETS header "ENDF";
+Set ENDWL # labour # read elements from file GETSETS header "ENDL";
+Set ENDWC # capital, one element # read elements from file GETSETS header "ENDC";
+Set ENDWMS # factors with one supply per region # = ENDWM + ENDWS;
+Set ENDWG # the same without capital # = ENDWMS - ENDWC;
+Set MHST  # regions whose migrant workers are followed # read elements from file GETSETS header "MHST";
+Subset MHST is subset of REG;
+Set STAT  # regions with state-held foreign assets # read elements from file GETSETS header "STAT";
+Subset STAT is subset of REG;
+Set OILA  # activities whose income feeds the state's saving # read elements from file GETSETS header "OILA";
+Subset OILA is subset of ACTS;
+Set TAXES # sources of indirect tax # (output, factor, purchase, export, import);
+Set GDPC  # parts of GDP # (cons, inve, gove, expo, mgns, impo);
+
+! ---- 2. Switches ------------------------------------------------------- !
+Coefficient (parameter) DOWN # 1: income from capital goes to its owners (0.2) #;
+Read DOWN from file GETPARM header "DOWN";
+Coefficient (parameter) DLAG # 1: last year's investment adds to capital; 0: this year's (0.4) #;
+Read DLAG from file GETPARM header "DLAG";
+Coefficient (parameter) IRUL # investment rule. 0: GTAP-RD; 1: GDyn; 2: owners choose hosts #;
+Read IRUL from file GETPARM header "IRUL";
+Coefficient (parameter) RULE0 # 1 with GTAP-RD's rule #;
+Formula (initial) RULE0 = [1 - IRUL] * [2 - IRUL] / 2;
+Coefficient (parameter) RULE1 # 1 with GDyn's rule #;
+Formula (initial) RULE1 = IRUL * [2 - IRUL];
+Coefficient (parameter) RULE2 # 1 with GETAB-D's rule #;
+Formula (initial) RULE2 = IRUL * [IRUL - 1] / 2;
+Coefficient (parameter) RDEL # in rule 0. 1: returns equalise; 0: fixed shares #;
+Read RDEL from file GETPARM header "RDEL";
+Coefficient (parameter) DMIG # 1: migrant workers respond to wages and send money home #;
+Read DMIG from file GETPARM header "DMIG";
+Coefficient (parameter) DSTA # 1: the state places its own saving abroad #;
+Read DSTA from file GETPARM header "DSTA";
+
+! ---- 3. Prices and quantities ------------------------------------------ !
+Variable (all,c,COMM)(all,r,REG) pds(c,r) # price of domestic good #;
+Variable (all,c,COMM)(all,r,REG) pms(c,r) # price of imports, all sources #;
+Variable (all,c,COMM)(all,r,REG) qc(c,r) # output of commodity #;
+Variable (all,c,COMM)(all,r,REG) qds(c,r) # domestic sales #;
+Variable (all,c,COMM)(all,r,REG) qms(c,r) # imports, all sources #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) pu(c,u,r) # price to buyer #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) pud(c,u,r) # price to buyer, domestic #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) pum(c,u,r) # price to buyer, imported #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) qu(c,u,r) # purchases #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) qud(c,u,r) # purchases, domestic #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) qum(c,u,r) # purchases, imported #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) tud(c,u,r) # tax on domestic purchases (power) #;
+Variable (all,c,COMM)(all,u,USERS)(all,r,REG) tum(c,u,r) # tax on imported purchases (power) #;
+Variable (all,r,REG) tpreg(r) # tax on all household purchases (power) #;
+
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) UDB(c,u,r) # domestic purchases, before tax #;
+Read UDB from file GETDATA header "UDB";
+Update (all,c,COMM)(all,u,USERS)(all,r,REG) UDB(c,u,r) = pds(c,r) * qud(c,u,r);
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) UDP(c,u,r) # domestic purchases, with tax #;
+Read UDP from file GETDATA header "UDP";
+Update (all,c,COMM)(all,u,USERS)(all,r,REG) UDP(c,u,r) = pud(c,u,r) * qud(c,u,r);
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) UMB(c,u,r) # imported purchases, before tax #;
+Read UMB from file GETDATA header "UMB";
+Update (all,c,COMM)(all,u,USERS)(all,r,REG) UMB(c,u,r) = pms(c,r) * qum(c,u,r);
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) UMP(c,u,r) # imported purchases, with tax #;
+Read UMP from file GETDATA header "UMP";
+Update (all,c,COMM)(all,u,USERS)(all,r,REG) UMP(c,u,r) = pum(c,u,r) * qum(c,u,r);
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) UTP(c,u,r) # purchases, with tax #;
+Formula (all,c,COMM)(all,u,USERS)(all,r,REG) UTP(c,u,r) = UDP(c,u,r) + UMP(c,u,r);
+Coefficient (all,u,USERS)(all,r,REG) USPEND(u,r) # spending of a buyer on goods #;
+Formula (all,u,USERS)(all,r,REG) USPEND(u,r) = sum{c,COMM, UTP(c,u,r)};
+Zerodivide default 0;
+Zerodivide (nonzero_by_zero) default 0;
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) SIMP(c,u,r) # imported share of a purchase #;
+Formula (all,c,COMM)(all,u,USERS)(all,r,REG) SIMP(c,u,r) = UMP(c,u,r) / UTP(c,u,r);
+Coefficient (all,c,COMM)(all,u,USERS)(all,r,REG) SBUD(c,u,r) # share of a good in a buyer's spending #;
+Formula (all,c,COMM)(all,u,USERS)(all,r,REG) SBUD(c,u,r) = UTP(c,u,r) / USPEND(u,r);
+Zerodivide off;
+Coefficient (parameter)(all,c,COMM)(all,r,REG) ESUBD(c,r) # domestic against imported #;
+Read ESUBD from file GETPARM header "ESBD";
+
+Equation E_pud (all,c,COMM)(all,u,USERS)(all,r,REG)
+ pud(c,u,r) = pds(c,r) + tud(c,u,r) + IF[u = "hhld", tpreg(r)];
+Equation E_pum (all,c,COMM)(all,u,USERS)(all,r,REG)
+ pum(c,u,r) = pms(c,r) + tum(c,u,r) + IF[u = "hhld", tpreg(r)];
+Equation E_pu (all,c,COMM)(all,u,USERS)(all,r,REG)
+ pu(c,u,r) = pud(c,u,r) + SIMP(c,u,r) * [pum(c,u,r) - pud(c,u,r)];
+Equation E_qud (all,c,COMM)(all,u,USERS)(all,r,REG)
+ qud(c,u,r) - qu(c,u,r) = ESUBD(c,r) * [pu(c,u,r) - pud(c,u,r)];
+Equation E_qum (all,c,COMM)(all,u,USERS)(all,r,REG)
+ qum(c,u,r) - qu(c,u,r) = ESUBD(c,r) * [pu(c,u,r) - pum(c,u,r)];
+
+! ---- 4. Production ----------------------------------------------------- !
+Variable (all,a,ACTS)(all,r,REG) qo(a,r) # output of activity #;
+Variable (all,a,ACTS)(all,r,REG) po(a,r) # price received by activity #;
+Variable (all,a,ACTS)(all,r,REG) qva(a,r) # value added #;
+Variable (all,a,ACTS)(all,r,REG) pva(a,r) # price of value added #;
+Variable (all,a,ACTS)(all,r,REG) qint(a,r) # intermediate inputs #;
+Variable (all,a,ACTS)(all,r,REG) pint(a,r) # price of intermediate inputs #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) qfe(e,a,r) # use of factor #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) pes(e,a,r) # price received by the owner of a factor #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) peb(e,a,r) # price of factor, before income tax #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) pfe(e,a,r) # price of factor to the activity #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) tfe(e,a,r) # tax on use of factor (power) #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) tinc(e,a,r) # income tax on factor (power) #;
+Variable (all,a,ACTS)(all,r,REG) ao(a,r) # productivity of all inputs #;
+Variable (all,c,COMM)(all,a,ACTS)(all,r,REG) af(c,a,r) # productivity of an intermediate input #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) afe(e,a,r) # productivity of a factor #;
+Variable (all,e,ENDW)(all,a,ACTS)(all,r,REG) afeall(e,a,r) # the same, by factor and activity #;
+Variable (all,r,REG) afelabreg(r) # productivity of labour #;
+Variable (all,r,REG) afereg(r) # productivity of all factors but capital #;
+
+Coefficient (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCP(e,a,r) # factor cost to the activity #;
+Read FCP from file GETDATA header "FCP";
+Update (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCP(e,a,r) = pfe(e,a,r) * qfe(e,a,r);
+Coefficient (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCB(e,a,r) # factor income before income tax #;
+Read FCB from file GETDATA header "FCB";
+Update (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCB(e,a,r) = peb(e,a,r) * qfe(e,a,r);
+Coefficient (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCS(e,a,r) # factor income after income tax #;
+Read FCS from file GETDATA header "FCS";
+Update (all,e,ENDW)(all,a,ACTS)(all,r,REG) FCS(e,a,r) = pes(e,a,r) * qfe(e,a,r);
+Coefficient (all,a,ACTS)(all,r,REG) VADD(a,r) # value added #;
+Formula (all,a,ACTS)(all,r,REG) VADD(a,r) = sum{e,ENDW, FCP(e,a,r)};
+Coefficient (all,a,ACTS)(all,r,REG) SVAD(a,r) # share of value added in cost #;
+Formula (all,a,ACTS)(all,r,REG) SVAD(a,r) = VADD(a,r) / [VADD(a,r) + USPEND(a,r)];
+Coefficient (parameter)(all,a,ACTS)(all,r,REG) ESUBT(a,r) # value added against intermediate inputs #;
+Read ESUBT from file GETPARM header "ESBT";
+Coefficient (parameter)(all,a,ACTS)(all,r,REG) ESUBC(a,r) # among intermediate inputs #;
+Read ESUBC from file GETPARM header "ESBC";
+Coefficient (parameter)(all,a,ACTS)(all,r,REG) ESUBVA(a,r) # among factors #;
+Read ESUBVA from file GETPARM header "ESBV";
+
+Equation E_afe (all,e,ENDW)(all,a,ACTS)(all,r,REG)
+ afe(e,a,r) = afeall(e,a,r) + IF[e in ENDWL, afelabreg(r)] + IF[not e in ENDWC, afereg(r)];
+Equation E_pfe (all,e,ENDW)(all,a,ACTS)(all,r,REG) pfe(e,a,r) = peb(e,a,r) + tfe(e,a,r);
+Equation E_peb (all,e,ENDW)(all,a,ACTS)(all,r,REG) peb(e,a,r) = pes(e,a,r) + tinc(e,a,r);
+Equation E_pva (all,a,ACTS)(all,r,REG)
+ VADD(a,r) * pva(a,r) = sum{e,ENDW, FCP(e,a,r) * [pfe(e,a,r) - afe(e,a,r)]};
+Equation E_pes (all,e,ENDW)(all,a,ACTS)(all,r,REG)
+ qfe(e,a,r) + afe(e,a,r) - qva(a,r) = ESUBVA(a,r) * [pva(a,r) + afe(e,a,r) - pfe(e,a,r)];
+Equation E_pint (all,a,ACTS)(all,r,REG)
+ pint(a,r) = sum{c,COMM, SBUD(c,a,r) * [pu(c,a,r) - af(c,a,r)]};
+Equation E_quact (all,c,COMM)(all,a,ACTS)(all,r,REG)
+ qu(c,a,r) + af(c,a,r) - qint(a,r) = ESUBC(a,r) * [pint(a,r) + af(c,a,r) - pu(c,a,r)];
+! Unit cost, with constant returns to scale and no profit !
+Equation E_qo (all,a,ACTS)(all,r,REG)
+ po(a,r) + ao(a,r) = SVAD(a,r) * pva(a,r) + [1 - SVAD(a,r)] * pint(a,r);
+Equation E_qva (all,a,ACTS)(all,r,REG)
+ qva(a,r) - qo(a,r) + ao(a,r) = ESUBT(a,r) * [po(a,r) + ao(a,r) - pva(a,r)];
+Equation E_qint (all,a,ACTS)(all,r,REG)
+ qint(a,r) - qo(a,r) + ao(a,r) = ESUBT(a,r) * [po(a,r) + ao(a,r) - pint(a,r)];
+
+! An activity can make several commodities, and several activities one !
+Variable (all,c,COMM)(all,a,ACTS)(all,r,REG) qca(c,a,r) # commodity made by activity #;
+Variable (all,c,COMM)(all,a,ACTS)(all,r,REG) ps(c,a,r) # its price, before output tax #;
+Variable (all,c,COMM)(all,a,ACTS)(all,r,REG) pca(c,a,r) # its price, with output tax #;
+Variable (all,c,COMM)(all,a,ACTS)(all,r,REG) to(c,a,r) # output tax (power) #;
+Coefficient (all,c,COMM)(all,a,ACTS)(all,r,REG) MKS(c,a,r) # output before output tax #;
+Read MKS from file GETDATA header "MKS";
+Update (all,c,COMM)(all,a,ACTS)(all,r,REG) MKS(c,a,r) = ps(c,a,r) * qca(c,a,r);
+Coefficient (all,c,COMM)(all,a,ACTS)(all,r,REG) MKB(c,a,r) # output with output tax #;
+Read MKB from file GETDATA header "MKB";
+Update (all,c,COMM)(all,a,ACTS)(all,r,REG) MKB(c,a,r) = pca(c,a,r) * qca(c,a,r);
+Coefficient (all,a,ACTS)(all,r,REG) MKSA(a,r) # sales of activity #;
+Formula (all,a,ACTS)(all,r,REG) MKSA(a,r) = sum{c,COMM, MKS(c,a,r)};
+Coefficient (all,c,COMM)(all,r,REG) MKBC(c,r) # supply of commodity #;
+Formula (all,c,COMM)(all,r,REG) MKBC(c,r) = sum{a,ACTS, MKB(c,a,r)};
+Coefficient (parameter)(all,a,ACTS)(all,r,REG) ETRAQ(a,r) # among products of an activity, negative #;
+Read ETRAQ from file GETPARM header "ETRQ";
+Coefficient (parameter)(all,c,COMM)(all,r,REG) ESUBQ(c,r) # inverse: among makers of a commodity #;
+Read ESUBQ from file GETPARM header "ESBQ";
+Equation E_qca (all,c,COMM)(all,a,ACTS)(all,r,REG)
+ qca(c,a,r) = IF[MKS(c,a,r) > 0, qo(a,r) + ETRAQ(a,r) * [po(a,r) - ps(c,a,r)]];
+Equation E_po (all,a,ACTS)(all,r,REG) MKSA(a,r) * po(a,r) = sum{c,COMM, MKS(c,a,r) * ps(c,a,r)};
+Equation E_ps (all,c,COMM)(all,a,ACTS)(all,r,REG) ps(c,a,r) = pca(c,a,r) - to(c,a,r);
+Equation E_pca (all,c,COMM)(all,a,ACTS)(all,r,REG)
+ pca(c,a,r) = IF[MKB(c,a,r) > 0, pds(c,r) + ESUBQ(c,r) * [qc(c,r) - qca(c,a,r)]];
+Equation E_qc (all,c,COMM)(all,r,REG) MKBC(c,r) * qc(c,r) = sum{a,ACTS, MKB(c,a,r) * qca(c,a,r)};
+
+! ---- 5. Supply of factors ---------------------------------------------- !
+Variable (all,e,ENDWMS)(all,r,REG) qe(e,r) # supply of factor #;
+Variable (all,e,ENDWMS)(all,r,REG) pe(e,r) # average price received #;
+Variable (all,e,ENDWG)(all,r,REG) qeshift(e,r) # shift in the supply of land and labour #;
+Variable (all,e,ENDWF)(all,a,ACTS)(all,r,REG) qfshift(e,a,r) # shift in the supply of natural resources #;
+Variable (all,r,REG) ppriv(r) # consumer prices #;
+Coefficient (all,e,ENDW)(all,r,REG) FCSR(e,r) # income of a factor, after tax #;
+Formula (all,e,ENDW)(all,r,REG) FCSR(e,r) = sum{a,ACTS, FCS(e,a,r)};
+Coefficient (all,e,ENDW)(all,r,REG) FCBR(e,r) # income of a factor, before tax #;
+Formula (all,e,ENDW)(all,r,REG) FCBR(e,r) = sum{a,ACTS, FCB(e,a,r)};
+Coefficient (parameter)(all,e,ENDW)(all,r,REG) ETRAE(e,r) # moving a factor between activities, negative #;
+Read ETRAE from file GETPARM header "ETRE";
+Coefficient (parameter)(all,e,ENDW)(all,r,REG) ESUP(e,r) # supply response to the real price #;
+Read ESUP from file GETPARM header "ESUP";
+Equation E_pem (all,e,ENDWM)(all,r,REG) FCBR(e,r) * qe(e,r) = sum{a,ACTS, FCB(e,a,r) * qfe(e,a,r)};
+Equation E_pesm (all,e,ENDWM)(all,a,ACTS)(all,r,REG) pes(e,a,r) = pe(e,r);
+Equation E_pess (all,e,ENDWS)(all,r,REG) FCSR(e,r) * pe(e,r) = sum{a,ACTS, FCS(e,a,r) * pes(e,a,r)};
+Equation E_qfes (all,e,ENDWS)(all,a,ACTS)(all,r,REG)
+ qfe(e,a,r) = qe(e,r) + ETRAE(e,r) * [pe(e,r) - pes(e,a,r)];
+Equation E_qfef (all,e,ENDWF)(all,a,ACTS)(all,r,REG)
+ qfe(e,a,r) = qfshift(e,a,r) + ESUP(e,r) * [pes(e,a,r) - ppriv(r)];
+Equation E_qeshift (all,e,ENDWG)(all,r,REG)
+ qe(e,r) = qeshift(e,r) + ESUP(e,r) * [pe(e,r) - ppriv(r)];
+
+! ---- 6. Trade and transport -------------------------------------------- !
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) qxs(c,s,d) # exports from s to d #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) pfob(c,s,d) # price at the exporter's border #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) pcif(c,s,d) # price at the importer's border #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) pmds(c,s,d) # price with import duty #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) ptrans(c,s,d) # price of transport on a route #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) tms(c,s,d) # import duty by source (power) #;
+Variable (all,c,COMM)(all,d,REG) tm(c,d) # import duty, all sources (power) #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) txs(c,s,d) # export tax by destination (power) #;
+Variable (all,c,COMM)(all,s,REG) tx(c,s) # export tax, all destinations (power) #;
+Variable (all,c,COMM)(all,s,REG)(all,d,REG) ams(c,s,d) # fall in trade cost: more arrives of what is sent #;
+Variable (all,m,MARG)(all,c,COMM)(all,s,REG)(all,d,REG) atall(m,c,s,d) # productivity of transport #;
+Variable (all,m,MARG) qtm(m) # world use of transport #;
+Variable (all,m,MARG) pt(m) # world price of transport #;
+Variable (all,m,MARG)(all,r,REG) qst(m,r) # transport sold by a region #;
+Coefficient (all,c,COMM)(all,s,REG)(all,d,REG) XB(c,s,d) # exports before export tax #;
+Read XB from file GETDATA header "XB";
+Update (all,c,COMM)(all,s,REG)(all,d,REG) XB(c,s,d) = pds(c,s) * qxs(c,s,d);
+Coefficient (all,c,COMM)(all,s,REG)(all,d,REG) XF(c,s,d) # exports at the exporter's border #;
+Read XF from file GETDATA header "XF";
+Update (all,c,COMM)(all,s,REG)(all,d,REG) XF(c,s,d) = pfob(c,s,d) * qxs(c,s,d);
+Coefficient (all,c,COMM)(all,s,REG)(all,d,REG) XC(c,s,d) # imports at the importer's border #;
+Read XC from file GETDATA header "XC";
+Update (all,c,COMM)(all,s,REG)(all,d,REG) XC(c,s,d) = pcif(c,s,d) * qxs(c,s,d);
+Coefficient (all,c,COMM)(all,s,REG)(all,d,REG) XM(c,s,d) # imports with duty #;
+Read XM from file GETDATA header "XM";
+Update (all,c,COMM)(all,s,REG)(all,d,REG) XM(c,s,d) = pmds(c,s,d) * qxs(c,s,d);
+Coefficient (all,m,MARG)(all,c,COMM)(all,s,REG)(all,d,REG) TR(m,c,s,d) # transport on a route #;
+Read TR from file GETDATA header "TR";
+Update (change)(all,m,MARG)(all,c,COMM)(all,s,REG)(all,d,REG)
+ TR(m,c,s,d) = TR(m,c,s,d) * [pt(m) + qxs(c,s,d) - atall(m,c,s,d)] / 100;
+Coefficient (all,m,MARG)(all,r,REG) TS(m,r) # transport sold #;
+Read TS from file GETDATA header "TS";
+Update (all,m,MARG)(all,r,REG) TS(m,r) = pds(m,r) * qst(m,r);
+Coefficient (all,c,COMM)(all,s,REG)(all,d,REG) TRR(c,s,d) # all transport on a route #;
+Formula (all,c,COMM)(all,s,REG)(all,d,REG) TRR(c,s,d) = sum{m,MARG, TR(m,c,s,d)};
+Coefficient (all,m,MARG) TRM(m) # world use of transport #;
+Formula (all,m,MARG) TRM(m) = sum{c,COMM, sum{s,REG, sum{d,REG, TR(m,c,s,d)}}};
+Coefficient (all,m,MARG) TSM(m) # world supply of transport #;
+Formula (all,m,MARG) TSM(m) = sum{r,REG, TS(m,r)};
+Coefficient (all,c,COMM)(all,d,REG) XMD(c,d) # imports with duty, all sources #;
+Formula (all,c,COMM)(all,d,REG) XMD(c,d) = sum{s,REG, XM(c,s,d)};
+Coefficient (parameter)(all,c,COMM)(all,r,REG) ESUBM(c,r) # among sources of imports #;
+Read ESUBM from file GETPARM header "ESBM";
+Coefficient (parameter)(all,m,MARG) ESUBS(m) # among sellers of transport #;
+Read ESUBS from file GETPARM header "ESBS";
+
+Equation E_pfob (all,c,COMM)(all,s,REG)(all,d,REG) pfob(c,s,d) = pds(c,s) + tx(c,s) + txs(c,s,d);
+Equation E_ptrans (all,c,COMM)(all,s,REG)(all,d,REG)
+ ID01(TRR(c,s,d)) * ptrans(c,s,d) =
+ sum{m,MARG, TR(m,c,s,d) * [pt(m) - atall(m,c,s,d)]};
+Equation E_pcif (all,c,COMM)(all,s,REG)(all,d,REG)
+ [XF(c,s,d) + TRR(c,s,d)] * pcif(c,s,d) = XF(c,s,d) * pfob(c,s,d) + TRR(c,s,d) * ptrans(c,s,d);
+Equation E_pmds (all,c,COMM)(all,s,REG)(all,d,REG) pmds(c,s,d) = pcif(c,s,d) + tm(c,d) + tms(c,s,d);
+Equation E_pms (all,c,COMM)(all,d,REG)
+ XMD(c,d) * pms(c,d) = sum{s,REG, XM(c,s,d) * [pmds(c,s,d) - ams(c,s,d)]};
+Equation E_qxs (all,c,COMM)(all,s,REG)(all,d,REG)
+ qxs(c,s,d) + ams(c,s,d) - qms(c,d) = ESUBM(c,d) * [pms(c,d) + ams(c,s,d) - pmds(c,s,d)];
+Equation E_qtm (all,m,MARG)
+ TRM(m) * qtm(m) = sum{c,COMM, sum{s,REG, sum{d,REG, TR(m,c,s,d) * [qxs(c,s,d) - atall(m,c,s,d)]}}};
+Equation E_pt (all,m,MARG) TSM(m) * pt(m) = sum{r,REG, TS(m,r) * pds(m,r)};
+Equation E_qst (all,m,MARG)(all,r,REG) qst(m,r) - qtm(m) = ESUBS(m) * [pt(m) - pds(m,r)];
+
+! ---- 7. Markets for goods ---------------------------------------------- !
+Coefficient (all,c,COMM)(all,r,REG) UDBC(c,r) # domestic sales #;
+Formula (all,c,COMM)(all,r,REG) UDBC(c,r) = sum{u,USERS, UDB(c,u,r)};
+Coefficient (all,c,COMM)(all,r,REG) UMBC(c,r) # sales of imports #;
+Formula (all,c,COMM)(all,r,REG) UMBC(c,r) = sum{u,USERS, UMB(c,u,r)};
+Coefficient (all,c,COMM)(all,r,REG) SALES(c,r) # all sales of a commodity #;
+Formula (all,c,COMM)(all,r,REG)
+ SALES(c,r) = UDBC(c,r) + sum{d,REG, XB(c,r,d)} + IF[c in MARG, TS(c,r)];
+Equation E_qds (all,c,COMM)(all,r,REG) UDBC(c,r) * qds(c,r) = sum{u,USERS, UDB(c,u,r) * qud(c,u,r)};
+Equation E_qms (all,c,COMM)(all,r,REG) UMBC(c,r) * qms(c,r) = sum{u,USERS, UMB(c,u,r) * qum(c,u,r)};
+Equation E_pds (all,c,COMM)(all,r,REG)
+ SALES(c,r) * qc(c,r) = UDBC(c,r) * qds(c,r) + sum{d,REG, XB(c,r,d) * qxs(c,r,d)}
+ + IF[c in MARG, TS(c,r) * qst(c,r)];
+
+! ---- 8. Capital: stock, returns and investment ------------------------- !
+Variable (change) time # years passed; shock by 1 for a year #;
+Variable (all,r,REG) kb(r) # capital stock #;
+Variable (all,r,REG) kbshift(r) # shift in the capital stock #;
+Variable (all,r,REG) pinv(r) # price of capital goods #;
+Variable (all,r,REG) qinv(r) # gross investment #;
+Variable (all,r,REG) rental(r) # what a unit of capital earns, after tax #;
+Variable rorg # world return in rule 0 #;
+Variable (change) drorw # world shift of target returns in rule 1 #;
+Variable (all,r,REG) qinvshift(r) # shift in the investment rule 0 #;
+Variable (all,r,REG) rorshift(r) # shift in expected returns, rules 1 and 2 #;
+Coefficient (all,r,REG) VK(r) # capital stock #;
+Read VK from file GETDATA header "VK";
+Update (all,r,REG) VK(r) = pinv(r) * kb(r);
+Coefficient (all,r,REG) VDEP(r) # depreciation #;
+Read VDEP from file GETDATA header "VDEP";
+Update (all,r,REG) VDEP(r) = pinv(r) * kb(r);
+Coefficient (all,r,REG) NETI(r) # net investment #;
+Formula (all,r,REG) NETI(r) = USPEND("invt",r) - VDEP(r);
+Coefficient NETIW # world net investment #;
+Formula NETIW = sum{r,REG, NETI(r)};
+Coefficient (parameter)(all,r,REG) NETILAG(r) # net investment at the start of the year #;
+Formula (initial)(all,r,REG) NETILAG(r) = NETI(r);
+Coefficient (all,r,REG) KSTART(r) # capital stock at start-of-year prices #;
+Formula (initial)(all,r,REG) KSTART(r) = VK(r);
+Update (all,r,REG) KSTART(r) = kb(r);
+Coefficient (all,r,REG) KEARN(r) # gross earnings of capital, after tax #;
+Formula (all,r,REG) KEARN(r) = sum{e,ENDWC, FCSR(e,r)};
+
+! Capital accumulates (0.4) !
+Equation E_kb (all,r,REG)
+ kb(r) = 100 * [DLAG * NETILAG(r) / KSTART(r) + [1 - DLAG] * NETI(r) / VK(r)] * time + kbshift(r);
+Equation E_qek (all,e,ENDWC)(all,r,REG) qe(e,r) = kb(r);
+! Earnings per unit of capital. The average tax rate on them changes when  !
+! capital moves between activities with different income tax rates.        !
+Equation E_rental (all,r,REG)
+ KEARN(r) * [rental(r) + kb(r)] = sum{e,ENDWC, sum{a,ACTS, FCS(e,a,r) * [pes(e,a,r) + qfe(e,a,r)]}};
+Equation E_pinv (all,r,REG) pinv(r) = sum{c,COMM, SBUD(c,"invt",r) * pu(c,"invt",r)};
+Equation E_quinv (all,c,COMM)(all,r,REG) qu(c,"invt",r) = qinv(r);
+
+! Rule 0, GTAP-RD: expected net returns !
+Variable (all,r,REG) rorc(r) # current net return #;
+Variable (all,r,REG) rore(r) # expected net return #;
+Variable (all,r,REG) ke(r) # capital at the end of the year #;
+Variable qnetiw # world net investment, quantity #;
+Coefficient (parameter)(all,r,REG) RORFLEX(r) # fall in expected return as capital grows #;
+Read RORFLEX from file GETPARM header "RFLX";
+Equation E_rorc (all,r,REG) [KEARN(r) - VDEP(r)] * rorc(r) = KEARN(r) * [rental(r) - pinv(r)];
+Equation E_ke (all,r,REG) [VK(r) + NETI(r)] * [ke(r) - kb(r)] = USPEND("invt",r) * [qinv(r) - kb(r)];
+Equation E_rore (all,r,REG) rore(r) = rorc(r) - RORFLEX(r) * [ke(r) - kb(r)];
+Equation E_qnetiw
+ NETIW * qnetiw = sum{r,REG, USPEND("invt",r) * qinv(r) - VDEP(r) * kb(r)};
+
+! Rule 1, GDyn: expected gross returns move slowly to a world target !
+Variable (all,r,REG) rorge(r) # expected gross return #;
+Variable (all,r,REG) rorgt(r) # target gross return #;
+Variable (all,r,REG) rortshift(r) # shift in the target, by region #;
+Variable (change)(all,r,REG) dkhat(r) # change in normal growth of capital #;
+Coefficient (all,r,REG) KHAT(r) # growth of capital that leaves the return as it is #;
+Read KHAT from file GETDATA header "KHAT";
+Update (change)(all,r,REG) KHAT(r) = dkhat(r) / 100;
+Coefficient (all,r,REG) REXP(r) # expected gross return #;
+Read REXP from file GETDATA header "REXP";
+Update (all,r,REG) REXP(r) = rorge(r);
+Coefficient (all,r,REG) RTAR(r) # target gross return #;
+Read RTAR from file GETDATA header "RTAR";
+Update (all,r,REG) RTAR(r) = rorgt(r);
+Coefficient (parameter)(all,r,REG) RGFX(r) # fall in return as capital grows #;
+Read RGFX from file GETPARM header "RGFX";
+Coefficient (parameter)(all,r,REG) LRGE(r) # speed at which errors in expectations are corrected #;
+Read LRGE from file GETPARM header "LRGE";
+Coefficient (parameter)(all,r,REG) LRRG(r) # speed at which returns move to the target #;
+Read LRRG from file GETPARM header "LRRG";
+Coefficient (parameter)(all,r,REG) LKHT(r) # speed at which normal growth is corrected #;
+Read LKHT from file GETPARM header "LKHT";
+Coefficient (all,r,REG) RERR(r) # error in the expected return, in logarithms #;
+Formula (all,r,REG) RERR(r) = loge(REXP(r) * VK(r) / KEARN(r));
+Equation E_rorge (all,r,REG)
+ rorge(r) = rorshift(r) - RGFX(r) * kb(r) + 100 * [RGFX(r) * KHAT(r) - LRGE(r) * RERR(r)] * time;
+Equation E_rorgt (all,r,REG) RTAR(r) * rorgt(r) = drorw + rortshift(r);
+Equation E_dkhat (all,r,REG)
+ dkhat(r) = LKHT(r) * [kb(r) + [rental(r) - pinv(r)] / RGFX(r) - 100 * KHAT(r) * time];
+
+! The rule in use. For rule 2, see section 9b !
+Variable (all,r,REG) qfund(r) # what owners spend on investment in the region, USD #;
+Equation E_qinv (all,r,REG)
+ RULE0 * [RDEL * [rore(r) - rorg]
+   + [1 - RDEL] * [[USPEND("invt",r) * qinv(r) - VDEP(r) * kb(r)] / NETI(r) - qnetiw] - qinvshift(r)]
+ + RULE1 * [LRRG(r) * [rorgt(r) - rorge(r)] - RGFX(r) * dkhat(r)
+   + RGFX(r) * [USPEND("invt",r) / VK(r)] * [qinv(r) - kb(r)]]
+ + RULE2 * [pinv(r) + qinv(r) - qfund(r) - rorg] = 0;
+! With fixed shares, the world return is an average. It is not used in rule 1. !
+! In rule 2 it stands for a gap between saving and investment and is always 0. !
+Equation E_rorg
+ [1 - RULE1] * drorw + RULE1 * rorg + RULE0 * [1 - RDEL] * [rorg - sum{r,REG, NETI(r) / NETIW * rore(r)}] = 0;
+
+! To give investment a path: fix qinvreg, and free qinvw and the shift in the rule !
+Variable (all,r,REG) qinvreg(r) # investment, part of the region #;
+Variable qinvw # investment, part common to all regions #;
+Equation E_qinvreg (all,r,REG) qinv(r) = qinvreg(r) + qinvw;
+
+! ---- 9. Who owns capital ----------------------------------------------- !
+Variable (all,r,REG) wh(r) # capital at home owned by the region #;
+Variable (all,o,REG)(all,r,REG) wd(o,r) # capital in region r owned directly by region o #;
+Variable (all,r,REG) wt(r) # capital in the region owned by the global trust #;
+Variable (all,r,REG) wo(r) # share of the trust owned by the region #;
+Variable (all,r,REG) wq(r) # wealth of the region #;
+Variable (all,r,REG) wqshift(r) # shift in wealth #;
+Variable ptrust # price of the trust's assets #;
+Variable (all,r,REG) yk(r) # net income from capital in the region #;
+Variable (all,r,REG) ykt(r) # part of it that goes to the trust #;
+Variable ytrust # net income of the trust #;
+Variable (change)(all,r,REG) del_yq(r) # net income of the region from all it owns, USD million #;
+Variable (change) del_trust # assets less shares of the trust, USD million; a check, always 0 #;
+Coefficient (all,r,REG) WHOM(r) # capital at home owned by the region #;
+Read WHOM from file GETDATA header "WHOM";
+Update (all,r,REG) WHOM(r) = wh(r);
+Coefficient (all,o,REG)(all,r,REG) WDIR(o,r) # capital in region r owned directly by region o #;
+Read WDIR from file GETDATA header "WDIR";
+Update (all,o,REG)(all,r,REG) WDIR(o,r) = wd(o,r);
+Coefficient (all,r,REG) WTRH(r) # capital in the region owned by the trust #;
+Read WTRH from file GETDATA header "WTRH";
+Update (all,r,REG) WTRH(r) = wt(r);
+Coefficient (all,r,REG) WTRO(r) # what the region owns of the trust #;
+Read WTRO from file GETDATA header "WTRO";
+Update (all,r,REG) WTRO(r) = wo(r);
+Variable (all,s,STAT)(all,r,REG) wsd(s,r) # capital in region r held directly by state s #;
+Variable (all,s,STAT) wst(s) # share of the trust held by the state #;
+Coefficient (all,s,STAT)(all,r,REG) WSTD(s,r) # capital in region r held directly by state s #;
+Read WSTD from file GETDATA header "WSTD";
+Update (all,s,STAT)(all,r,REG) WSTD(s,r) = wsd(s,r);
+Coefficient (all,s,STAT) WSTT(s) # what the state holds of the trust #;
+Read WSTT from file GETDATA header "WSTT";
+Update (all,s,STAT) WSTT(s) = wst(s);
+Coefficient WTRW # assets of the trust #;
+Formula WTRW = sum{r,REG, WTRH(r)};
+Coefficient WTRS # shares of the trust #;
+Formula WTRS = sum{r,REG, WTRO(r)} + sum{s,STAT, WSTT(s)};
+Variable wtot # shares of the trust #;
+Coefficient (all,r,REG) WEALTH(r) # wealth of the region, without the state's foreign assets #;
+Formula (all,r,REG) WEALTH(r) = WHOM(r) + sum{h,REG, WDIR(r,h)} + WTRO(r);
+Coefficient (all,r,REG) NYK(r) # net income from capital in the region (0.1) #;
+Formula (all,r,REG) NYK(r) = KEARN(r) - VDEP(r);
+Coefficient (all,r,REG) NYKH(r) # part that stays at home #;
+Formula (all,r,REG) NYKH(r) = NYK(r) * WHOM(r) / VK(r);
+Coefficient (all,r,REG) NYKT(r) # part that goes to the trust #;
+Formula (all,r,REG) NYKT(r) = NYK(r) * WTRH(r) / VK(r);
+Coefficient (all,o,REG)(all,r,REG) NYKD(o,r) # part that goes to a direct owner #;
+Formula (all,o,REG)(all,r,REG) NYKD(o,r) = NYK(r) * WDIR(o,r) / VK(r);
+Coefficient NYTRUST # net income of the trust #;
+Formula NYTRUST = sum{r,REG, NYKT(r)};
+Coefficient (all,r,REG) NYTO(r) # what the region receives from the trust #;
+Formula (all,r,REG) NYTO(r) = NYTRUST * WTRO(r) / WTRS;
+Coefficient (all,r,REG) NYQ(r) # net income from all that the region owns (1.12) #;
+Coefficient (all,s,STAT) NYST(s) # net income of the state from its foreign assets #;
+Formula (all,s,STAT) NYST(s) = sum{r,REG, NYK(r) * WSTD(s,r) / VK(r)} + NYTRUST * WSTT(s) / WTRS;
+Formula (all,r,REG) NYQ(r) = NYKH(r) + sum{h,REG, NYKD(r,h)} + NYTO(r) + sum{s,STAT: s = r, NYST(s)};
+Coefficient (all,r,REG) SAVE(r) # net saving #;
+Read SAVE from file GETDATA header "SAVE";
+Coefficient (parameter)(all,r,REG) SAVELAG(r) # net saving at the start of the year #;
+Formula (initial)(all,r,REG) SAVELAG(r) = SAVE(r);
+Coefficient (all,r,REG) PINVL(r) # price of capital goods, start of year = 1 #;
+Formula (initial)(all,r,REG) PINVL(r) = 1;
+Update (all,r,REG) PINVL(r) = pinv(r);
+Coefficient PNEW # price now of last year's world investment #;
+Formula PNEW = sum{r,REG, NETILAG(r) * PINVL(r)} / sum{r,REG, NETILAG(r)};
+Coefficient (parameter)(all,r,REG) RWQH(r) # how firmly households keep their mix of assets #;
+Read RWQH from file GETPARM header "RWQH";
+Coefficient (parameter)(all,r,REG) RWQF(r) # how firmly firms keep their mix of owners #;
+Read RWQF from file GETPARM header "RWQF";
+
+! Wealth: old assets at new prices, and new saving. With DLAG = 1, last !
+! year's saving buys last year's world investment at today's prices, so !
+! that the world's wealth always equals the world's capital.            !
+! In rule 2 wealth is the sum of what a region owns, and each holding !
+! grows by what was spent on it (section 9b).                         !
+Equation E_wq (all,r,REG)
+ [1 - RULE2] * [WEALTH(r) * [wq(r) - wqshift(r)] - WHOM(r) * pinv(r) - WTRO(r) * ptrust
+   - 100 * [DLAG * PNEW * SAVELAG(r) + [1 - DLAG] * SAVE(r)] * time]
+ + RULE2 * [WTRO(r) * [wo(r) - ptrust]
+   - 100 * [SPTOLAG(r) * PTNEW - NTRO(r) * sum{h,REG, DPTRLAG(h) * PINVL(h)}] * time] = 0;
+Equation E_ptrust WTRW * ptrust = sum{r,REG, WTRH(r) * pinv(r)};
+Equation E_wd (all,o,REG)(all,r,REG)
+ ID01(WDIR(o,r)) * [wd(o,r) - pinv(r)] = 100 * RULE2 * PINVL(r) * [SPDRLAG(o,r) - DPDRLAG(o,r)] * time;
+Equation E_wt (all,r,REG)
+ [1 - RULE2] * [[WHOM(r) + WTRH(r)] * [kb(r) + pinv(r)] - WHOM(r) * wh(r) - WTRH(r) * wt(r)]
+ + RULE2 * [WTRH(r) * [wt(r) - pinv(r)] - 100 * PINVL(r) * [SPTRLAG(r) - DPTRLAG(r)] * time] = 0;
+Equation E_wo (all,r,REG)
+ WEALTH(r) * wq(r) = WHOM(r) * wh(r) + sum{h,REG, WDIR(r,h) * wd(r,h)} + WTRO(r) * wo(r);
+Equation E_wh (all,r,REG)
+ [1 - RULE2] * [RWQH(r) * [wh(r) - wo(r)] + RWQF(r) * [wh(r) - wt(r)]]
+ + RULE2 * [wh(r) - pinv(r) - 100 * PINVL(r) * [SPHOLAG(r) - DPHOLAG(r)] / WHOM(r) * time] = 0;
+Equation E_wtot WTRS * wtot = sum{r,REG, WTRO(r) * wo(r)} + sum{s,STAT, WSTT(s) * wst(s)};
+Equation E_del_trust 100 * del_trust = sum{r,REG, WTRH(r) * wt(r)} - WTRS * wtot;
+Equation E_yk (all,r,REG)
+ NYK(r) * yk(r) = KEARN(r) * [rental(r) + kb(r)] - VDEP(r) * [pinv(r) + kb(r)];
+Equation E_ykt (all,r,REG) ykt(r) = yk(r) + wt(r) - kb(r) - pinv(r);
+Equation E_ytrust NYTRUST * ytrust = sum{r,REG, NYKT(r) * ykt(r)};
+Equation E_del_yq (all,r,REG)
+ 100 * del_yq(r) = NYKH(r) * [yk(r) + wh(r) - kb(r) - pinv(r)]
+ + sum{h,REG, NYKD(r,h) * [yk(h) + wd(r,h) - kb(h) - pinv(h)]}
+ + NYTO(r) * [ytrust + wo(r) - wtot] + 100 * sum{s,STAT: s = r, del_yst(s)};
+Variable (change)(all,s,STAT) del_yst(s) # net income of the state from its foreign assets, USD million #;
+Equation E_del_yst (all,s,STAT)
+ 100 * del_yst(s) = sum{h,REG, NYK(h) * WSTD(s,h) / VK(h) * [yk(h) + wsd(s,h) - kb(h) - pinv(h)]}
+ + NYTRUST * WSTT(s) / WTRS * [ytrust + wst(s) - wtot];
+
+! ---- 9b. Owners choose where to invest (module 1) ----------------------- !
+! Every owner has gross saving to place: net saving and the depreciation   !
+! on all it owns. It compares expected returns at home, in other regions   !
+! (direct investment) and in the trust. The spending of a year adds to the !
+! holdings of the next, so rule 2 needs DLAG = 1 and DOWN = 1.             !
+Variable (all,r,REG) rorx(r) # expected gross return, relative to the base year (1.3) #;
+Variable (all,o,REG)(all,r,REG) tinv(o,r) # cost of direct investment as investors see it (power) #;
+Variable (all,o,REG) rord(o) # average return on direct investment #;
+Variable rortr # average return of the trust #;
+Variable (all,o,REG) rora(o) # average return of an owner #;
+Variable (all,o,REG) gsav(o) # gross saving to place, USD #;
+Variable (all,o,REG) sphome(o) # spending at home, USD #;
+Variable (all,o,REG)(all,r,REG) spdir(o,r) # direct investment, USD #;
+Variable (all,o,REG) bought(o) # shares of the trust bought, USD #;
+Variable (all,r,REG) sptrust(r) # spending of the trust, USD #;
+Coefficient (parameter) TH1 # choice among home, direct and trust #;
+Read TH1 from file GETPARM header "TH1";
+Coefficient (parameter) TH2 # choice among hosts of direct investment #;
+Read TH2 from file GETPARM header "TH2";
+Coefficient (parameter) TH3 # choice of the trust among hosts #;
+Read TH3 from file GETPARM header "TH3";
+Coefficient (all,o,REG) SPHO(o) # spending at home #;
+Read SPHO from file GETDATA header "SPHO";
+Update (all,o,REG) SPHO(o) = sphome(o);
+Coefficient (all,o,REG)(all,r,REG) SPDR(o,r) # direct investment #;
+Read SPDR from file GETDATA header "SPDR";
+Update (all,o,REG)(all,r,REG) SPDR(o,r) = spdir(o,r);
+Coefficient (all,o,REG) SPTO(o) # shares of the trust bought #;
+Read SPTO from file GETDATA header "SPTO";
+Update (all,o,REG) SPTO(o) = bought(o);
+Coefficient (all,r,REG) SPTR(r) # spending of the trust #;
+Read SPTR from file GETDATA header "SPTR";
+Update (all,r,REG) SPTR(r) = sptrust(r);
+Coefficient (all,s,STAT)(all,r,REG) SPSD(s,r) # direct investment of the state #;
+Read SPSD from file GETDATA header "SPSD";
+Update (all,s,STAT)(all,r,REG) SPSD(s,r) = spsdir(s,r);
+Coefficient (all,s,STAT) SPST(s) # shares of the trust bought by the state #;
+Read SPST from file GETDATA header "SPST";
+Update (all,s,STAT) SPST(s) = spstru(s);
+Coefficient (all,s,STAT) SAVG(s) # net saving of the state, all placed abroad #;
+Read SAVG from file GETDATA header "SAVG";
+Update (change)(all,s,STAT) SAVG(s) = del_sg(s);
+Variable (all,s,STAT)(all,r,REG) spsdir(s,r) # direct investment of the state, USD #;
+Variable (all,s,STAT) spstru(s) # shares of the trust bought by the state, USD #;
+Variable (change)(all,s,STAT) del_sg(s) # net saving of the state, USD million #;
+Coefficient (all,o,REG) SPDRO(o) # direct investment in all hosts #;
+Formula (all,o,REG) SPDRO(o) = sum{r,REG, SPDR(o,r)};
+Coefficient (all,o,REG) SPALL(o) # all spending of an owner #;
+Formula (all,o,REG) SPALL(o) = SPHO(o) + SPDRO(o) + SPTO(o);
+Coefficient (all,r,REG) SPIN(r) # all spending on investment in a region #;
+Formula (all,r,REG) SPIN(r) = SPHO(r) + sum{o,REG, SPDR(o,r)} + sum{s,STAT, SPSD(s,r)} + SPTR(r);
+Coefficient SPTRW # all spending of the trust #;
+Formula SPTRW = sum{r,REG, SPTR(r)};
+Coefficient SPTOW # all shares of the trust bought #;
+Formula SPTOW = sum{o,REG, SPTO(o)} + sum{s,STAT, SPST(s)};
+Coefficient (all,r,REG) DEPR(r) # rate of depreciation #;
+Formula (all,r,REG) DEPR(r) = VDEP(r) / VK(r);
+Coefficient DPTR # depreciation in the trust #;
+Formula DPTR = sum{r,REG, DEPR(r) * WTRH(r)};
+Coefficient (all,o,REG) GSAVE(o) # gross saving to place (1.5) #;
+Formula (all,o,REG) GSAVE(o) = SAVE(o) - sum{s,STAT: s = o, SAVG(s)} + DEPR(o) * WHOM(o) + sum{r,REG, DEPR(r) * WDIR(o,r)} + DPTR * WTRO(o) / WTRS;
+
+! Spending and depreciation at the start of the year !
+Coefficient (parameter)(all,o,REG) SPHOLAG(o) # spending at home #;
+Formula (initial)(all,o,REG) SPHOLAG(o) = SPHO(o);
+Coefficient (parameter)(all,o,REG)(all,r,REG) SPDRLAG(o,r) # direct investment #;
+Formula (initial)(all,o,REG)(all,r,REG) SPDRLAG(o,r) = SPDR(o,r);
+Coefficient (parameter)(all,o,REG) SPTOLAG(o) # shares of the trust bought #;
+Formula (initial)(all,o,REG) SPTOLAG(o) = SPTO(o);
+Coefficient (parameter)(all,r,REG) SPTRLAG(r) # spending of the trust #;
+Formula (initial)(all,r,REG) SPTRLAG(r) = SPTR(r);
+Coefficient (parameter)(all,o,REG) DPHOLAG(o) # depreciation at home #;
+Formula (initial)(all,o,REG) DPHOLAG(o) = DEPR(o) * WHOM(o);
+Coefficient (parameter)(all,o,REG)(all,r,REG) DPDRLAG(o,r) # depreciation on direct holdings #;
+Formula (initial)(all,o,REG)(all,r,REG) DPDRLAG(o,r) = DEPR(r) * WDIR(o,r);
+Coefficient (parameter)(all,r,REG) DPTRLAG(r) # depreciation in the trust #;
+Formula (initial)(all,r,REG) DPTRLAG(r) = DEPR(r) * WTRH(r);
+Coefficient (parameter)(all,o,REG) NTRO(o) # share in the trust #;
+Formula (initial)(all,o,REG) NTRO(o) = WTRO(o) / WTRS;
+Coefficient PTNEW # price now of what the trust bought last year #;
+Formula PTNEW = sum{r,REG, SPTRLAG(r) * PINVL(r)} / sum{r,REG, SPTRLAG(r)};
+
+Equation E_rorx (all,r,REG) rorx(r) = rental(r) - pinv(r) - RORFLEX(r) * [ke(r) - kb(r)] + rorshift(r);
+Equation E_rord (all,o,REG) ID01(SPDRO(o)) * rord(o) = sum{r,REG, SPDR(o,r) * [rorx(r) - tinv(o,r)]};
+Equation E_rortr SPTRW * rortr = sum{r,REG, SPTR(r) * rorx(r)};
+Equation E_rora (all,o,REG) SPALL(o) * rora(o) = SPHO(o) * rorx(o) + SPDRO(o) * rord(o) + SPTO(o) * rortr;
+Equation E_gsav (all,o,REG)
+ GSAVE(o) * gsav(o) = SAVE(o) * [psave(o) + qsave(o)] - 100 * sum{s,STAT: s = o, del_sg(s)} + DEPR(o) * WHOM(o) * wh(o)
+ + sum{r,REG, DEPR(r) * WDIR(o,r) * wd(o,r)} + WTRO(o) / WTRS * sum{r,REG, DEPR(r) * WTRH(r) * wt(r)}
+ + DPTR * WTRO(o) / WTRS * [wo(o) - wtot];
+Equation E_sph (all,o,REG) sphome(o) = gsav(o) + TH1 * [rorx(o) - rora(o)];
+Equation E_spd (all,o,REG)(all,r,REG)
+ spdir(o,r) = gsav(o) + TH1 * [rord(o) - rora(o)] + TH2 * [rorx(r) - tinv(o,r) - rord(o)];
+Equation E_spto (all,o,REG) bought(o) = gsav(o) + TH1 * [rortr - rora(o)];
+Equation E_spt (all,r,REG)
+ sptrust(r) = sum{o,REG, SPTO(o) / SPTOW * bought(o)} + sum{s,STAT, SPST(s) / SPTOW * spstru(s)} + TH3 * [rorx(r) - rortr];
+Equation E_qfund (all,r,REG)
+ SPIN(r) * qfund(r) = SPHO(r) * sphome(r) + sum{o,REG, SPDR(o,r) * spdir(o,r)}
+ + sum{s,STAT, SPSD(s,r) * spsdir(s,r)} + SPTR(r) * sptrust(r);
+
+! ---- 9c. State-held foreign assets (module 4) --------------------------- !
+! The state is a second owner in its region. It holds foreign assets only,  !
+! directly and through the trust, and chooses among them as other owners do.!
+! In a baseline its saving stays a fixed share of the region's: sratio is   !
+! given. In a policy run sgshift is given instead, and its saving follows   !
+! oil income and the income of its own assets (4.2).                        !
+Coefficient (parameter)(all,s,STAT) CHIO(s) # saved from one more dollar of oil income #;
+Read CHIO from file GETPARM header "CHIO";
+Coefficient (parameter)(all,s,STAT) CHIF(s) # saved from one more dollar that its assets earn #;
+Read CHIF from file GETPARM header "CHIF";
+Coefficient (parameter)(all,s,STAT) ETAP(s) # fall in private saving when the state saves one dollar more #;
+Read ETAP from file GETPARM header "ETAP";
+Variable (all,s,STAT) sratio(s) # state saving as a share of the region's saving #;
+Variable (change)(all,s,STAT) sgshift(s) # shift in state saving, USD million #;
+Variable (change)(all,s,STAT) del_oil(s) # income from oil and gas, USD million #;
+Variable (all,s,STAT) gsg(s) # gross saving of the state, USD #;
+Variable (all,s,STAT) rorsd(s) # average return on its direct holdings #;
+Variable (all,s,STAT) rorsa(s) # average return on all its assets #;
+Coefficient (all,s,STAT) OILY(s) # income from oil and gas before tax: resource and capital #;
+Formula (all,s,STAT) OILY(s) = sum{a,OILA, sum{e,ENDWF, FCB(e,a,s)} + sum{e,ENDWC, FCB(e,a,s)}};
+Coefficient (all,s,STAT) SPSDS(s) # direct investment of the state in all hosts #;
+Formula (all,s,STAT) SPSDS(s) = sum{r,REG, SPSD(s,r)};
+Coefficient (all,s,STAT) GSGE(s) # gross saving of the state #;
+Formula (all,s,STAT) GSGE(s) = SAVG(s) + sum{r,REG, DEPR(r) * WSTD(s,r)} + DPTR * WSTT(s) / WTRS;
+Coefficient (parameter)(all,s,STAT)(all,r,REG) SPSDLAG(s,r) # direct investment, start of the year #;
+Formula (initial)(all,s,STAT)(all,r,REG) SPSDLAG(s,r) = SPSD(s,r);
+Coefficient (parameter)(all,s,STAT) SPSTLAG(s) # shares of the trust bought, start of the year #;
+Formula (initial)(all,s,STAT) SPSTLAG(s) = SPST(s);
+Coefficient (parameter)(all,s,STAT)(all,r,REG) DPSDLAG(s,r) # depreciation on direct holdings, start of the year #;
+Formula (initial)(all,s,STAT)(all,r,REG) DPSDLAG(s,r) = DEPR(r) * WSTD(s,r);
+Coefficient (parameter)(all,s,STAT) NTST(s) # share in the trust, start of the year #;
+Formula (initial)(all,s,STAT) NTST(s) = WSTT(s) / WTRS;
+Equation E_wsd (all,s,STAT)(all,r,REG)
+ ID01(WSTD(s,r)) * [wsd(s,r) - pinv(r)] = 100 * RULE2 * PINVL(r) * [SPSDLAG(s,r) - DPSDLAG(s,r)] * time;
+Equation E_wst (all,s,STAT)
+ ID01(WSTT(s)) * [wst(s) - ptrust]
+ = 100 * RULE2 * [SPSTLAG(s) * PTNEW - NTST(s) * sum{h,REG, DPTRLAG(h) * PINVL(h)}] * time;
+Equation E_del_oil (all,s,STAT)
+ 100 * del_oil(s) = sum{a,OILA, sum{e,ENDWF, FCB(e,a,s) * [peb(e,a,s) + qfe(e,a,s)]}
+   + sum{e,ENDWC, FCB(e,a,s) * [peb(e,a,s) + qfe(e,a,s)]}};
+Equation E_del_sg (all,s,STAT)
+ del_sg(s) = DSTA * [CHIO(s) * del_oil(s) + CHIF(s) * del_yst(s)] + sgshift(s);
+Equation E_sgshift (all,s,STAT)
+ 100 * del_sg(s) = SAVG(s) * [psave(s) + qsave(s)] + ID01(SAVG(s)) * sratio(s);
+Equation E_gsg (all,s,STAT)
+ ID01(GSGE(s)) * gsg(s) = 100 * del_sg(s) + sum{r,REG, DEPR(r) * WSTD(s,r) * wsd(s,r)}
+ + WSTT(s) / WTRS * sum{r,REG, DEPR(r) * WTRH(r) * wt(r)} + DPTR * WSTT(s) / WTRS * [wst(s) - wtot];
+Equation E_rorsd (all,s,STAT) ID01(SPSDS(s)) * rorsd(s) = sum{r,REG, SPSD(s,r) * [rorx(r) - tinv(s,r)]};
+Equation E_rorsa (all,s,STAT)
+ ID01(SPSDS(s) + SPST(s)) * rorsa(s) = SPSDS(s) * rorsd(s) + SPST(s) * rortr;
+Equation E_spsdir (all,s,STAT)(all,r,REG)
+ spsdir(s,r) = gsg(s) + TH1 * [rorsd(s) - rorsa(s)] + TH2 * [rorx(r) - tinv(s,r) - rorsd(s)];
+Equation E_spstru (all,s,STAT) spstru(s) = gsg(s) + TH1 * [rortr - rorsa(s)];
+
+! ---- 10. Taxes and income ---------------------------------------------- !
+Variable (all,r,REG) y(r) # income of the region #;
+Variable pfacwavg # world price of factors, average at current weights #;
+Variable qfacwavg # world use of factors #;
+Variable (change)(all,t,TAXES)(all,r,REG) del_tax(t,r) # indirect tax revenue, USD million #;
+Variable (change)(all,r,REG) del_taxinc(r) # income tax revenue, USD million #;
+Variable (all,r,REG) qgov(r) # government consumption #;
+Variable (all,r,REG) pgov(r) # its price #;
+Variable (all,r,REG) yg(r) # government spending #;
+Variable (all,r,REG) yp(r) # household spending #;
+Variable (all,r,REG) psave(r) # price of saving #;
+Variable (all,r,REG) psaveshift(r) # shift in the price of saving #;
+Variable (all,r,REG) qsave(r) # saving, quantity #;
+Variable (all,r,REG) pop(r) # population #;
+Update (all,r,REG) SAVE(r) = psave(r) * qsave(r);
+Coefficient (all,r,REG) INCOME(r) # income of the region #;
+Formula (all,r,REG) INCOME(r) = USPEND("hhld",r) + USPEND("govt",r) + SAVE(r);
+Equation E_del_taxo (all,r,REG)
+ 100 * del_tax("output",r) = sum{c,COMM, sum{a,ACTS,
+   MKB(c,a,r) * [pca(c,a,r) + qca(c,a,r)] - MKS(c,a,r) * [ps(c,a,r) + qca(c,a,r)]}};
+Equation E_del_taxf (all,r,REG)
+ 100 * del_tax("factor",r) = sum{e,ENDW, sum{a,ACTS,
+   FCP(e,a,r) * [pfe(e,a,r) + qfe(e,a,r)] - FCB(e,a,r) * [peb(e,a,r) + qfe(e,a,r)]}};
+Equation E_del_taxp (all,r,REG)
+ 100 * del_tax("purchase",r) = sum{c,COMM, sum{u,USERS,
+   UDP(c,u,r) * [pud(c,u,r) + qud(c,u,r)] - UDB(c,u,r) * [pds(c,r) + qud(c,u,r)]
+   + UMP(c,u,r) * [pum(c,u,r) + qum(c,u,r)] - UMB(c,u,r) * [pms(c,r) + qum(c,u,r)]}};
+Equation E_del_taxx (all,r,REG)
+ 100 * del_tax("export",r) = sum{c,COMM, sum{d,REG,
+   XF(c,r,d) * [pfob(c,r,d) + qxs(c,r,d)] - XB(c,r,d) * [pds(c,r) + qxs(c,r,d)]}};
+Equation E_del_taxm (all,r,REG)
+ 100 * del_tax("import",r) = sum{c,COMM, sum{s,REG,
+   XM(c,s,r) * [pmds(c,s,r) + qxs(c,s,r)] - XC(c,s,r) * [pcif(c,s,r) + qxs(c,s,r)]}};
+Equation E_del_taxinc (all,r,REG)
+ 100 * del_taxinc(r) = sum{e,ENDW, sum{a,ACTS,
+   FCB(e,a,r) * [peb(e,a,r) + qfe(e,a,r)] - FCS(e,a,r) * [pes(e,a,r) + qfe(e,a,r)]}};
+! Transfers between regions, zero for the world. They grow with world factor income. !
+Coefficient (all,r,REG) NTRF(r) # net transfers received from other regions #;
+Read NTRF from file GETDATA header "NTRF";
+Update (all,r,REG) NTRF(r) = pfacwavg * qfacwavg;
+! Income (0.2). With DOWN = 1, income from capital goes to its owners. !
+Equation E_y (all,r,REG)
+ INCOME(r) * y(r) = sum{e,ENDW, sum{a,ACTS, FCB(e,a,r) * [peb(e,a,r) + qfe(e,a,r)]}}
+ - VDEP(r) * [pinv(r) + kb(r)] + 100 * sum{t,TAXES, del_tax(t,r)}
+ + DOWN * [100 * del_yq(r) - NYK(r) * yk(r)] + NTRF(r) * [pfacwavg + qfacwavg]
+ + DMIG * [sum{h,MHST, REMT(r,h) * rem(r,h)} - sum{h,MHST: h = r, sum{n,REG, REMT(n,h) * rem(n,h)}}];
+Variable (all,n,REG)(all,h,MHST) rem(n,h) # money sent to region n by its workers in h, USD #;
+Coefficient (all,n,REG)(all,h,MHST) REMT(n,h) # money sent to region n by its workers in h #;
+Read REMT from file GETDATA header "REMT";
+Update (all,n,REG)(all,h,MHST) REMT(n,h) = rem(n,h);
+
+! ---- 11. Use of income ------------------------------------------------- !
+Variable (all,r,REG) uepriv(r) # cost elasticity of household utility #;
+Variable (all,r,REG) uelas(r) # cost elasticity of regional utility #;
+Variable (all,r,REG) dppriv(r) # taste for household consumption #;
+Variable (all,r,REG) dpgov(r) # taste for government consumption #;
+Variable (all,r,REG) dpsave(r) # taste for saving #;
+Variable (all,r,REG) dpsavx(r) # taste for saving, the part that is given #;
+Variable (all,r,REG) dpav(r) # average taste shift #;
+Variable (all,r,REG) up(r) # utility from household consumption, per person #;
+Variable (all,r,REG) u(r) # utility, per person #;
+Coefficient (all,r,REG) SHH(r) # share of the household in income #;
+Formula (all,r,REG) SHH(r) = USPEND("hhld",r) / INCOME(r);
+Coefficient (all,r,REG) SHG(r) # share of the government in income #;
+Formula (all,r,REG) SHG(r) = USPEND("govt",r) / INCOME(r);
+Coefficient (all,r,REG) SHS(r) # share of saving in income #;
+Formula (all,r,REG) SHS(r) = SAVE(r) / INCOME(r);
+! With ETAP < 1 a dollar that the state saves is not all taken from private saving (4.3) !
+Equation E_dpsave (all,r,REG)
+ dpsave(r) = dpsavx(r) + sum{s,STAT: s = r, DSTA * [1 - ETAP(s)] / [SAVE(r) * [1 - SHS(r)]]
+   * [100 * del_sg(s) - SAVG(s) * [psave(r) + qsave(r)]]};
+Equation E_dpav (all,r,REG) dpav(r) = SHH(r) * dppriv(r) + SHG(r) * dpgov(r) + SHS(r) * dpsave(r);
+Equation E_uelas (all,r,REG) uelas(r) + dpav(r) = SHH(r) * uepriv(r);
+Equation E_yp (all,r,REG) yp(r) = y(r) + dppriv(r) + uelas(r) - uepriv(r);
+Equation E_yg (all,r,REG) yg(r) = y(r) + dpgov(r) + uelas(r);
+Equation E_qsave (all,r,REG) qsave(r) + psave(r) = y(r) + dpsave(r) + uelas(r);
+! The price of saving follows the investment rule !
+Equation E_psave (all,r,REG)
+ psave(r) = psaveshift(r)
+ + RULE0 * [pinv(r) + sum{k,REG, [NETI(k) - SAVE(k)] / NETIW * pinv(k)}]
+ + RULE1 * [WHOM(r) * pinv(r) + WTRO(r) * ptrust] / WEALTH(r)
+ + RULE2 * [SPHO(r) * pinv(r) + sum{h,REG, SPDR(r,h) * pinv(h)} + SPTO(r) * ptrust
+   + sum{s,STAT: s = r, sum{h,REG, SPSD(s,h) * pinv(h)} + SPST(s) * ptrust}]
+   / [SPALL(r) + sum{s,STAT: s = r, SPSDS(s) + SPST(s)}];
+
+! Household: constant differences of elasticities !
+Coefficient (parameter)(all,c,COMM)(all,r,REG) SUBPAR(c,r) # substitution parameter #;
+Read SUBPAR from file GETPARM header "SUBP";
+Coefficient (parameter)(all,c,COMM)(all,r,REG) INCPAR(c,r) # expansion parameter #;
+Read INCPAR from file GETPARM header "INCP";
+Coefficient (all,r,REG) MINC(r) # average expansion parameter #;
+Formula (all,r,REG) MINC(r) = sum{c,COMM, SBUD(c,"hhld",r) * INCPAR(c,r)};
+Coefficient (all,r,REG) MALP(r) # average of 1 less the substitution parameter #;
+Formula (all,r,REG) MALP(r) = sum{c,COMM, SBUD(c,"hhld",r) * [1 - SUBPAR(c,r)]};
+Coefficient (all,r,REG) MIAL(r) # average of their product #;
+Formula (all,r,REG) MIAL(r) = sum{c,COMM, SBUD(c,"hhld",r) * INCPAR(c,r) * [1 - SUBPAR(c,r)]};
+Coefficient (all,c,COMM)(all,r,REG) EINC(c,r) # income elasticity #;
+Formula (all,c,COMM)(all,r,REG)
+ EINC(c,r) = [INCPAR(c,r) * SUBPAR(c,r) + MIAL(r)] / MINC(r) + 1 - SUBPAR(c,r) - MALP(r);
+Variable (all,r,REG) palp(r) # price index weighted by 1 less the substitution parameter #;
+Equation E_ppriv (all,r,REG) ppriv(r) = sum{c,COMM, SBUD(c,"hhld",r) * pu(c,"hhld",r)};
+Equation E_palp (all,r,REG)
+ palp(r) = sum{c,COMM, SBUD(c,"hhld",r) * [1 - SUBPAR(c,r)] * pu(c,"hhld",r)};
+Equation E_quhh (all,c,COMM)(all,r,REG)
+ qu(c,"hhld",r) - pop(r) = EINC(c,r) * [yp(r) - pop(r) - ppriv(r)] + palp(r) - MALP(r) * ppriv(r)
+ + [1 - SUBPAR(c,r)] * [ppriv(r) - pu(c,"hhld",r)];
+Equation E_uepriv (all,r,REG)
+ uepriv(r) = sum{c,COMM, SBUD(c,"hhld",r) * INCPAR(c,r) / MINC(r)
+   * [pu(c,"hhld",r) + qu(c,"hhld",r) - yp(r)]};
+Equation E_up (all,r,REG) MINC(r) * up(r) = yp(r) - ppriv(r) - pop(r);
+
+! Government: constant elasticity of substitution !
+Coefficient (parameter)(all,r,REG) ESUBG(r) # among goods bought by the government #;
+Read ESUBG from file GETPARM header "ESBG";
+Equation E_pgov (all,r,REG) pgov(r) = sum{c,COMM, SBUD(c,"govt",r) * pu(c,"govt",r)};
+Equation E_qgov (all,r,REG) qgov(r) = yg(r) - pgov(r);
+Equation E_qugov (all,c,COMM)(all,r,REG)
+ qu(c,"govt",r) - qgov(r) = ESUBG(r) * [pgov(r) - pu(c,"govt",r)];
+
+! ---- 11b. Migrant workers (module 3) ------------------------------------ !
+! In the hosts MHST labour of each skill is made up of nationals and         !
+! migrants, and migrants of workers from each region. In a baseline total    !
+! labour is given, migrants fill what nationals leave, and their mix by origin!
+! stays as it is (mixx); the shift in supply that this takes follows         !
+! (migreg). In a policy run migreg is given and workers follow real wages.   !
+! migreg adds up as a change, in 100 times logs: it can be several hundred   !
+! a year, and as a percentage change it made large solution errors.          !
+Variable (all,n,REG)(all,e,ENDWL)(all,h,MHST) qmw(n,e,h) # migrant workers from region n #;
+Variable (all,n,REG)(all,e,ENDWL)(all,h,MHST) pmw(n,e,h) # their wage #;
+Variable (all,e,ENDWL)(all,h,MHST) qmt(e,h) # migrant labour, all origins #;
+Variable (all,e,ENDWL)(all,h,MHST) pmt(e,h) # its wage #;
+Variable (all,e,ENDWL)(all,h,MHST) qnw(e,h) # working nationals #;
+Variable (all,e,ENDWL)(all,h,MHST) pnw(e,h) # their wage #;
+Variable (change)(all,n,REG)(all,e,ENDWL)(all,h,MHST) migreg(n,e,h) # shift in the supply of migrants #;
+Variable (all,n,REG)(all,e,ENDWL)(all,h,MHST) mixx(n,e,h) # change in the mix of migrants by origin #;
+Variable (all,e,ENDWL)(all,h,MHST) mixc(e,h) # part common to all origins, 0 in a baseline #;
+Variable (all,n,REG)(all,h,MHST) remshift(n,h) # shift in the share of wages sent home #;
+Variable (all,e,ENDWL)(all,r,REG) labx(e,r) # labour if no worker moved #;
+Variable (all,r,REG) popx(r) # population if no worker moved #;
+Variable (all,h,MHST) ynat(h) # income of nationals #;
+Variable (all,h,MHST) rnat(h) # real income of nationals #;
+Coefficient (all,n,REG)(all,e,ENDWL)(all,h,MHST) MWAG(n,e,h) # wages of migrants, after tax #;
+Read MWAG from file GETDATA header "MWAG";
+Update (all,n,REG)(all,e,ENDWL)(all,h,MHST) MWAG(n,e,h) = pmw(n,e,h) * qmw(n,e,h);
+Coefficient (all,e,ENDWL)(all,h,MHST) NWAG(e,h) # wages of nationals, after tax #;
+Read NWAG from file GETDATA header "NWAG";
+Update (all,e,ENDWL)(all,h,MHST) NWAG(e,h) = pnw(e,h) * qnw(e,h);
+Coefficient (all,e,ENDWL)(all,h,MHST) MWAT(e,h) # wages of migrants, all origins #;
+Formula (all,e,ENDWL)(all,h,MHST) MWAT(e,h) = sum{n,REG, MWAG(n,e,h)};
+Coefficient (all,n,REG)(all,e,ENDWL)(all,h,MHST) HWAG(n,e,h) # what migrants would earn at home #;
+Read HWAG from file GETDATA header "HWAG";
+Update (all,n,REG)(all,e,ENDWL)(all,h,MHST) HWAG(n,e,h) = pe(e,n) * qmw(n,e,h);
+Coefficient (all,n,REG)(all,e,ENDWL)(all,h,MHST) MPOP(n,e,h) # migrants and their families, persons #;
+Read MPOP from file GETDATA header "MPOP";
+Update (all,n,REG)(all,e,ENDWL)(all,h,MHST) MPOP(n,e,h) = qmw(n,e,h);
+Coefficient (all,r,REG) TPOP(r) # population, persons #;
+Read TPOP from file GETDATA header "TPOP";
+Update (all,r,REG) TPOP(r) = pop(r);
+Coefficient (parameter)(all,h,MHST) SIGN(h) # substitution between nationals and migrants #;
+Read SIGN from file GETPARM header "SIGN";
+Coefficient (parameter)(all,h,MHST) SIGM(h) # substitution among origins #;
+Read SIGM from file GETPARM header "SIGM";
+Coefficient (parameter)(all,h,MHST) SUPM(h) # response of migrants to real wages #;
+Read SUPM from file GETPARM header "SUPM";
+Equation E_pmw (all,n,REG)(all,e,ENDWL)(all,h,MHST)
+ qmw(n,e,h) = qmt(e,h) - SIGM(h) * [pmw(n,e,h) - pmt(e,h)];
+Equation E_qmw (all,n,REG)(all,e,ENDWL)(all,h,MHST)
+ qmw(n,e,h) = migreg(n,e,h)
+ + SUPM(h) * [pmw(n,e,h) - ppriv(h) - pe(e,n) + ppriv(n)];
+Equation E_pmt (all,e,ENDWL)(all,h,MHST) MWAT(e,h) * pmt(e,h) = sum{n,REG, MWAG(n,e,h) * pmw(n,e,h)};
+Equation E_qmt (all,e,ENDWL)(all,h,MHST) qmt(e,h) = qe(e,h) - SIGN(h) * [pmt(e,h) - pe(e,h)];
+Equation E_pnw (all,e,ENDWL)(all,h,MHST) qnw(e,h) = qe(e,h) - SIGN(h) * [pnw(e,h) - pe(e,h)];
+Equation E_mixx (all,n,REG)(all,e,ENDWL)(all,h,MHST) mixx(n,e,h) = qmw(n,e,h) - qmt(e,h) - mixc(e,h);
+Equation E_mixc (all,e,ENDWL)(all,h,MHST)
+ [MWAT(e,h) + NWAG(e,h)] * qe(e,h) = MWAT(e,h) * qmt(e,h) + NWAG(e,h) * qnw(e,h);
+Equation E_labx (all,e,ENDWL)(all,r,REG)
+ labx(e,r) = qe(e,r) + sum{h,MHST, HWAG(r,e,h) / FCSR(e,r) * qmw(r,e,h)};
+Equation E_popx (all,r,REG)
+ TPOP(r) * [pop(r) - popx(r)] = sum{h,MHST: h = r, sum{n,REG, sum{e,ENDWL, MPOP(n,e,h) * qmw(n,e,h)}}}
+ - sum{h,MHST, sum{e,ENDWL, MPOP(r,e,h) * qmw(r,e,h)}};
+Coefficient (all,n,REG)(all,h,MHST) MWAO(n,h) # wages of migrants by origin #;
+Formula (all,n,REG)(all,h,MHST) MWAO(n,h) = sum{e,ENDWL, MWAG(n,e,h)};
+Equation E_rem (all,n,REG)(all,h,MHST)
+ ID01(MWAO(n,h)) * [rem(n,h) - remshift(n,h)] = sum{e,ENDWL, MWAG(n,e,h) * [pmw(n,e,h) + qmw(n,e,h)]};
+! Nationals receive all income of the region but the wages of migrants (3.6) !
+Coefficient (all,h,MHST) NATI(h) # income of nationals #;
+Formula (all,h,MHST) NATI(h) = INCOME(h) - sum{n,REG, MWAO(n,h) - DMIG * REMT(n,h)};
+Equation E_ynat (all,h,MHST)
+ NATI(h) * ynat(h) = INCOME(h) * y(h) + sum{n,REG, DMIG * REMT(n,h) * rem(n,h)
+   - sum{e,ENDWL, MWAG(n,e,h) * [pmw(n,e,h) + qmw(n,e,h)]}};
+Equation E_rnat (all,h,MHST)
+ rnat(h) = ynat(h) - SHH(h) * ppriv(h) - SHG(h) * pgov(h) - SHS(h) * psave(h);
+
+! ---- 12. Welfare ------------------------------------------------------- !
+! yev is the change in income that would give the same utility at the prices !
+! of the year before. The household is followed along its expansion path.    !
+Coefficient (all,r,REG) DPSM(r) # sum of the distribution parameters #;
+Read DPSM from file GETDATA header "DPSM";
+Coefficient (all,r,REG) UTEL(r) # elasticity of spending to utility #;
+Formula (all,r,REG) UTEL(r) = [MINC(r) * SHH(r) + SHG(r) + SHS(r)] / DPSM(r);
+Coefficient (all,r,REG) UPL(r) # utility from household consumption, start of year = 1 #;
+Formula (initial)(all,r,REG) UPL(r) = 1;
+Update (all,r,REG) UPL(r) = up(r);
+Coefficient (all,r,REG) UGL(r) # the same, government #;
+Formula (initial)(all,r,REG) UGL(r) = 1;
+Update (change)(all,r,REG) UGL(r) = UGL(r) * [qgov(r) - pop(r)] / 100;
+Coefficient (all,r,REG) USL(r) # the same, saving #;
+Formula (initial)(all,r,REG) USL(r) = 1;
+Update (change)(all,r,REG) USL(r) = USL(r) * [qsave(r) - pop(r)] / 100;
+Equation E_u (all,r,REG)
+ UTEL(r) * u(r) = MINC(r) * SHH(r) * loge(UPL(r)) * dppriv(r) + SHG(r) * loge(UGL(r)) * dpgov(r)
+ + SHS(r) * loge(USL(r)) * dpsave(r)
+ + y(r) - pop(r) - SHH(r) * ppriv(r) - SHG(r) * pgov(r) - SHS(r) * psave(r);
+Variable (all,r,REG) dpsum(r) # sum of the distribution parameters #;
+Update (all,r,REG) DPSM(r) = dpsum(r);
+Equation E_dpsum (all,r,REG)
+ DPSM(r) * UTEL(r) * dpsum(r) = MINC(r) * SHH(r) * dppriv(r) + SHG(r) * dpgov(r) + SHS(r) * dpsave(r);
+
+Variable (all,r,REG) yev(r) # welfare: income in base prices #;
+Variable (all,r,REG) ypev(r) # its household part #;
+Variable (all,r,REG) ygev(r) # its government part #;
+Variable (all,r,REG) ysev(r) # its saving part #;
+Variable (all,r,REG) uepev(r) # cost elasticity along that path #;
+Variable (all,r,REG) ueev(r) # the same for regional utility #;
+Variable (all,c,COMM)(all,r,REG) qpev(c,r) # household purchases along that path #;
+Coefficient (all,c,COMM)(all,r,REG) VHEV(c,r) # household purchases along that path #;
+Formula (initial)(all,c,COMM)(all,r,REG) VHEV(c,r) = UTP(c,"hhld",r);
+Update (all,c,COMM)(all,r,REG) VHEV(c,r) = qpev(c,r);
+Coefficient (all,r,REG) VPEV(r) # household part #;
+Formula (initial)(all,r,REG) VPEV(r) = USPEND("hhld",r);
+Update (all,r,REG) VPEV(r) = ypev(r);
+Coefficient (all,r,REG) VGEV(r) # government part #;
+Formula (initial)(all,r,REG) VGEV(r) = USPEND("govt",r);
+Update (all,r,REG) VGEV(r) = ygev(r);
+Coefficient (all,r,REG) VSEV(r) # saving part #;
+Formula (initial)(all,r,REG) VSEV(r) = SAVE(r);
+Update (all,r,REG) VSEV(r) = ysev(r);
+Coefficient (all,r,REG) VYEV(r) # all #;
+Formula (initial)(all,r,REG) VYEV(r) = INCOME(r);
+Update (all,r,REG) VYEV(r) = yev(r);
+Coefficient (all,c,COMM)(all,r,REG) SHEV(c,r) # budget shares along that path #;
+Formula (all,c,COMM)(all,r,REG) SHEV(c,r) = VHEV(c,r) / sum{k,COMM, VHEV(k,r)};
+Coefficient (all,r,REG) MIEV(r) # average expansion parameter #;
+Formula (all,r,REG) MIEV(r) = sum{c,COMM, SHEV(c,r) * INCPAR(c,r)};
+Coefficient (all,c,COMM)(all,r,REG) EIEV(c,r) # income elasticity #;
+Formula (all,c,COMM)(all,r,REG)
+ EIEV(c,r) = [INCPAR(c,r) * SUBPAR(c,r) + sum{k,COMM, SHEV(k,r) * INCPAR(k,r) * [1 - SUBPAR(k,r)]}] / MIEV(r)
+ + 1 - SUBPAR(c,r) - sum{k,COMM, SHEV(k,r) * [1 - SUBPAR(k,r)]};
+Variable (all,r,REG) upev(r) # utility from household consumption along that path #;
+Coefficient (all,r,REG) UPEVL(r) # its level, start of year = 1 #;
+Formula (initial)(all,r,REG) UPEVL(r) = 1;
+Update (all,r,REG) UPEVL(r) = upev(r);
+Coefficient (all,r,REG) UGEVL(r) # the same, government #;
+Formula (initial)(all,r,REG) UGEVL(r) = 1;
+Update (change)(all,r,REG) UGEVL(r) = UGEVL(r) * [ygev(r) - pop(r)] / 100;
+Coefficient (all,r,REG) USEVL(r) # the same, saving #;
+Formula (initial)(all,r,REG) USEVL(r) = 1;
+Update (change)(all,r,REG) USEVL(r) = USEVL(r) * [ysev(r) - pop(r)] / 100;
+Coefficient (all,r,REG) UTEV(r) # elasticity of spending to utility along that path #;
+Formula (initial)(all,r,REG) UTEV(r) = UTEL(r);
+Update (all,r,REG) UTEV(r) = ueev(r);
+Equation E_qpev (all,c,COMM)(all,r,REG) qpev(c,r) - pop(r) = EIEV(c,r) * [ypev(r) - pop(r)];
+Equation E_upev (all,r,REG) MIEV(r) * upev(r) = ypev(r) - pop(r);
+Equation E_uepev (all,r,REG)
+ uepev(r) = sum{c,COMM, SHEV(c,r) * INCPAR(c,r) / MIEV(r) * [qpev(c,r) - ypev(r)]};
+Equation E_ueev (all,r,REG)
+ VYEV(r) * ueev(r) = VPEV(r) * [uepev(r) - dppriv(r)] - VGEV(r) * dpgov(r) - VSEV(r) * dpsave(r);
+Equation E_ypev (all,r,REG) ypev(r) = yev(r) + ueev(r) - uepev(r) + dppriv(r);
+Equation E_ygev (all,r,REG) ygev(r) = yev(r) + ueev(r) + dpgov(r);
+Equation E_ysev (all,r,REG) ysev(r) = yev(r) + ueev(r) + dpsave(r);
+Equation E_yev (all,r,REG)
+ yev(r) - pop(r) = UTEV(r) * [u(r) - [MINC(r) * SHH(r) * loge(UPEVL(r)) * dppriv(r)
+   + SHG(r) * loge(UGEVL(r)) * dpgov(r) + SHS(r) * loge(USEVL(r)) * dpsave(r)] / UTEL(r)];
+
+! ---- 13. World balance and unit of account ----------------------------- !
+Variable pfactwld # world price of factors (Fisher index) #;
+Variable pfacwl # the same price at start-of-year weights #;
+Variable qfacwl # the same use at start-of-year weights #;
+Variable walraslack # world saving less world investment; a check, always 0 #;
+Coefficient (all,r,REG) FCBT(r) # factor income #;
+Formula (all,r,REG) FCBT(r) = sum{e,ENDW, FCBR(e,r)};
+Coefficient FCBW # world factor income #;
+Formula FCBW = sum{r,REG, FCBT(r)};
+Variable (all,r,REG) pfactor(r) # price of factors in a region #;
+Variable (all,r,REG) qfactor(r) # use of factors in a region #;
+Coefficient (all,r,REG) FPBQ(r) # factor income, new prices and old quantities #;
+Formula (initial)(all,r,REG) FPBQ(r) = FCBT(r);
+Update (all,r,REG) FPBQ(r) = pfactor(r);
+Coefficient (all,r,REG) FQBP(r) # factor income, new quantities and old prices #;
+Formula (initial)(all,r,REG) FQBP(r) = FCBT(r);
+Update (all,r,REG) FQBP(r) = qfactor(r);
+Equation E_pfactor (all,r,REG)
+ FCBT(r) * pfactor(r) = sum{e,ENDW, sum{a,ACTS, FCB(e,a,r) * peb(e,a,r)}};
+Equation E_qfactor (all,r,REG)
+ FCBT(r) * qfactor(r) = sum{e,ENDW, sum{a,ACTS, FCB(e,a,r) * qfe(e,a,r)}};
+Equation E_pfacwavg FCBW * pfacwavg = sum{r,REG, FCBT(r) * pfactor(r)};
+Equation E_qfacwavg FCBW * qfacwavg = sum{r,REG, FCBT(r) * qfactor(r)};
+Equation E_pfacwl sum{r,REG, FPBQ(r) * [pfactor(r) - pfacwl]} = 0;
+Equation E_qfacwl sum{r,REG, FQBP(r) * [qfactor(r) - qfacwl]} = 0;
+Equation E_pfactwld 2 * pfactwld = pfacwl + pfacwavg + qfacwavg - qfacwl;
+Equation E_walraslack
+ NETIW * walraslack = sum{r,REG, SAVE(r) * [psave(r) + qsave(r)]
+   - USPEND("invt",r) * [pinv(r) + qinv(r)] + VDEP(r) * [pinv(r) + kb(r)]};
+
+! ---- 14. GDP and trade totals ------------------------------------------ !
+Variable (all,r,REG)(all,g,GDPC) pgdpc(r,g) # price of a part of GDP #;
+Variable (all,r,REG)(all,g,GDPC) qgdpc(r,g) # quantity of a part of GDP #;
+Variable (all,r,REG) qgdp(r) # real GDP, average at current weights #;
+Variable (all,r,REG) pgdp(r) # price of GDP, the same #;
+Variable (all,r,REG) qgdpf(r) # real GDP (Fisher index) #;
+Variable (all,r,REG) qgdpfpc(r) # the same, per person #;
+Variable (all,r,REG) pgdpl(r) # price of GDP at start-of-year weights #;
+Variable (all,r,REG) qgdpl(r) # real GDP at start-of-year weights #;
+Coefficient (all,r,REG)(all,g,GDPC) VG(r,g) # parts of GDP #;
+Formula (all,r,REG) VG(r,"cons") = USPEND("hhld",r);
+Formula (all,r,REG) VG(r,"inve") = USPEND("invt",r);
+Formula (all,r,REG) VG(r,"gove") = USPEND("govt",r);
+Formula (all,r,REG) VG(r,"expo") = sum{c,COMM, sum{d,REG, XF(c,r,d)}};
+Formula (all,r,REG) VG(r,"mgns") = sum{m,MARG, TS(m,r)};
+Formula (all,r,REG) VG(r,"impo") = -sum{c,COMM, sum{s,REG, XC(c,s,r)}};
+Coefficient (all,r,REG) GDP(r) # GDP #;
+Formula (all,r,REG) GDP(r) = sum{g,GDPC, VG(r,g)};
+Coefficient (all,r,REG)(all,g,GDPC) VGPQ(r,g) # new prices, old quantities #;
+Formula (initial)(all,r,REG)(all,g,GDPC) VGPQ(r,g) = VG(r,g);
+Update (all,r,REG)(all,g,GDPC) VGPQ(r,g) = pgdpc(r,g);
+Coefficient (all,r,REG)(all,g,GDPC) VGQP(r,g) # new quantities, old prices #;
+Formula (initial)(all,r,REG)(all,g,GDPC) VGQP(r,g) = VG(r,g);
+Update (all,r,REG)(all,g,GDPC) VGQP(r,g) = qgdpc(r,g);
+Equation E_pgc (all,r,REG) pgdpc(r,"cons") = ppriv(r);
+Equation E_pgi (all,r,REG) pgdpc(r,"inve") = pinv(r);
+Equation E_pgg (all,r,REG) pgdpc(r,"gove") = pgov(r);
+Equation E_pgx (all,r,REG) VG(r,"expo") * pgdpc(r,"expo") = sum{c,COMM, sum{d,REG, XF(c,r,d) * pfob(c,r,d)}};
+Equation E_pgt (all,r,REG) VG(r,"mgns") * pgdpc(r,"mgns") = sum{m,MARG, TS(m,r) * pds(m,r)};
+Equation E_pgm (all,r,REG) VG(r,"impo") * pgdpc(r,"impo") = -sum{c,COMM, sum{s,REG, XC(c,s,r) * pcif(c,s,r)}};
+Equation E_qgc (all,r,REG) qgdpc(r,"cons") = sum{c,COMM, SBUD(c,"hhld",r) * qu(c,"hhld",r)};
+Equation E_qgi (all,r,REG) qgdpc(r,"inve") = qinv(r);
+Equation E_qgg (all,r,REG) qgdpc(r,"gove") = sum{c,COMM, SBUD(c,"govt",r) * qu(c,"govt",r)};
+Equation E_qgx (all,r,REG) VG(r,"expo") * qgdpc(r,"expo") = sum{c,COMM, sum{d,REG, XF(c,r,d) * qxs(c,r,d)}};
+Equation E_qgt (all,r,REG) VG(r,"mgns") * qgdpc(r,"mgns") = sum{m,MARG, TS(m,r) * qst(m,r)};
+Equation E_qgm (all,r,REG) VG(r,"impo") * qgdpc(r,"impo") = -sum{c,COMM, sum{s,REG, XC(c,s,r) * qxs(c,s,r)}};
+Equation E_pgdp (all,r,REG) GDP(r) * pgdp(r) = sum{g,GDPC, VG(r,g) * pgdpc(r,g)};
+Equation E_qgdp (all,r,REG) GDP(r) * qgdp(r) = sum{g,GDPC, VG(r,g) * qgdpc(r,g)};
+Equation E_pgdpl (all,r,REG) sum{g,GDPC, VGPQ(r,g) * [pgdpc(r,g) - pgdpl(r)]} = 0;
+Equation E_qgdpl (all,r,REG) sum{g,GDPC, VGQP(r,g) * [qgdpc(r,g) - qgdpl(r)]} = 0;
+Equation E_qgdpf (all,r,REG) 2 * qgdpf(r) = qgdpl(r) + pgdp(r) + qgdp(r) - pgdpl(r);
+Equation E_qgdpfpc (all,r,REG) qgdpfpc(r) = qgdpf(r) - pop(r);

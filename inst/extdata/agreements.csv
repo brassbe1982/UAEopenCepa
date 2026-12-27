@@ -1,0 +1,22 @@
+agreement,label,country,gtap,start,skip_first_year
+india,India,india,ind,2022,FALSE
+israel,Israel,israel,isr,2023,FALSE
+turkiye,Türkiye,turkiye,tur,2024,TRUE
+indonesia,Indonesia,indonesia,idn,2024,TRUE
+georgia,Georgia,georgia,geo,2024,FALSE
+cambodia,Cambodia,cambodia,khm,2024,FALSE
+costarica,Costa Rica,costarica,cri,2025,FALSE
+mauritius,Mauritius,mauritius,mus,2025,FALSE
+australia,Australia,australia,aus,2026,TRUE
+malaysia,Malaysia,malaysia,mys,2026,TRUE
+newzealand,New Zealand,newzealand,nzl,2026,TRUE
+chile,Chile,chile,chl,2026,TRUE
+vietnam,Viet Nam,vietnam,vnm,2026,FALSE
+korea,South Korea,korea,kor,2026,FALSE
+azerbaijan,Azerbaijan,azerbaijan,aze,2026,FALSE
+ukraine,Ukraine,ukraine,ukr,2026,FALSE
+eaeu,Eurasian Economic Union,russia,rus,2027,TRUE
+eaeu,Eurasian Economic Union,kazakhstan,kaz,2027,TRUE
+eaeu,Eurasian Economic Union,belarus,blr,2027,TRUE
+eaeu,Eurasian Economic Union,armenia,arm,2027,TRUE
+eaeu,Eurasian Economic Union,kyrgyzstan,kgz,2027,TRUE

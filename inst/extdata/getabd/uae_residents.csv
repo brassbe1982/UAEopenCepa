@@ -1,0 +1,74 @@
+country,iso3,residents,wage_group
+"India",IND,2600000,asia
+"Pakistan",PAK,1200000,asia
+"Bangladesh",BGD,700000,asia
+"Philippines",PHL,525530,asia
+"Iran",IRN,450000,asia
+"Egypt",EGY,400000,arab
+"Nepal",NPL,300000,asia
+"Sri Lanka",LKA,300000,asia
+"China",CHN,200000,asia
+"Jordan",JOR,200000,arab
+"Afghanistan",AFG,150000,asia
+"Palestine",PSE,150000,arab
+"United Kingdom",GBR,120000,europe
+"South Africa",ZAF,100000,africa
+"Lebanon",LBN,100000,arab
+"Ethiopia",ETH,90000,africa
+"Yemen",YEM,90000,arab
+"Indonesia",IDN,85000,asia
+"Sudan",SDN,75000,arab
+"Somalia",SOM,70000,arab
+"Iraq",IRQ,52000,arab
+"United States",USA,50000,northamerica
+"Canada",CAN,40000,northamerica
+"Kenya",KEN,40000,africa
+"France",FRA,25000,europe
+"Australia",AUS,16000,oceania
+"Germany",DEU,12000,europe
+"Spain",ESP,12000,europe
+"Algeria",DZA,10000,arab
+"Italy",ITA,10000,europe
+"South Korea",KOR,10000,asia
+"Thailand",THA,10000,asia
+"Turkey",TUR,10000,asia
+"Azerbaijan",AZE,7000,asia
+"Ireland",IRL,7000,europe
+"Malaysia",MYS,6500,asia
+"Kazakhstan",KAZ,5500,asia
+"Greece",GRC,5000,europe
+"Mauritania",MRT,5000,arab
+"Netherlands",NLD,5000,europe
+"Serbia",SRB,5000,europe
+"Ukraine",UKR,5000,europe
+"Sweden",SWE,4000,europe
+"Denmark",DNK,3500,europe
+"Mexico",MEX,3250,centralamerica
+"Belgium",BEL,3000,europe
+"Eritrea",ERI,3000,africa
+"Japan",JPN,2603,asia
+"Dominican Republic",DOM,2500,centralamerica
+"Austria",AUT,2500,europe
+"Belarus",BLR,2500,europe
+"Hungary",HUN,2500,europe
+"Switzerland",CHE,2430,europe
+"Poland",POL,2348,europe
+"Singapore",SGP,2000,asia
+"Bosnia and Herzegovina",BIH,1500,europe
+"Czech Republic",CZE,1500,europe
+"Venezuela",VEN,1200,southamerica
+"Norway",NOR,1184,europe
+"Finland",FIN,1180,europe
+"Cyprus",CYP,1000,europe
+"Slovakia",SVK,1000,europe
+"Senegal",SEN,750,africa
+"Ghana",GHA,500,africa
+"New Zealand",NZL,444,oceania
+"Taiwan",TWN,400,asia
+"Latvia",LVA,300,europe
+"Peru",PER,300,southamerica
+"Chile",CHL,270,southamerica
+"Albania",ALB,250,europe
+"Chad",TCD,200,africa
+"Slovenia",SVN,125,europe
+"Angola",AGO,100,africa
