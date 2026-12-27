@@ -1,0 +1,233 @@
+# UAEopenCepa
+
+What would a trade agreement change, for whom, and how sure can we be?
+UAEopenCepa answers these questions year by year with dynamic general
+equilibrium models of world trade, solved entirely in R.
+
+- **No GEMPACK needed.** The solver reads models written in GEMPACK’s
+  TABLO language.
+- **Three models.** GETAB-D comes with the package. GTAP-RD and GDyn run
+  from your own copy of GTAP’s files.
+- **From schedule to report.** Published tariff schedules become cuts by
+  sector, and results become Word, PowerPoint, Excel or PDF reports.
+- **Doubt is part of the result.** Tools estimate responses, show ranges
+  and test forecasts against history.
+
+The package was made for the agreements of the United Arab Emirates and
+holds their published tariff cuts. Any other country can be the one
+under study.
+
+## Install
+
+``` r
+
+# install.packages("remotes")
+remotes::install_github("brassbe1982/UAEopenCepa")
+```
+
+## Try it, without any other data
+
+``` r
+
+library(UAEopenCepa)
+
+economy  <- example_dataset(years = 2025:2030)   # an invented economy
+baseline <- run_baseline(economy, 2025:2030)
+cuts <- rbind(tariff_schedule("boreal", "alba", start = 2026, phase_in = 3),
+              tariff_schedule("alba", "boreal", start = 2026, phase_in = 3))
+run <- run_model(economy, baseline, cuts, "Free trade")
+run
+write_report(list(run), "free-trade.docx", region = "alba", year = 2030)
+```
+
+This takes a few seconds. The tutorials explain each step:
+`browseVignettes("UAEopenCepa")`.
+
+## What to know before you use results
+
+- GETAB-D is new and has not been reviewed by others. In a test against
+  trade and investment from 2014 to 2023 it did not predict them better
+  than GTAP-RD, and no model clearly beat unchanged shares.
+- More migrant workers can raise GDP while GDP per person falls. Report
+  GDP, GDP per person and the income of nationals together.
+- The package holds no GTAP data and no GTAP model files. Real datasets
+  need a GTAP licence.
+
+## The platform
+
+[UAEopenCepApp](https://github.com/brassbe1982/UAEopenCepApp) puts the
+same models behind a web page with accounts, projects and reports.
+
+## Related publications by the author
+
+Background to the package. For the models, cite the sources that the
+reports name.
+
+- Niankara, I., Aljallad, Y., Soussi, O., Maghrabi, K., Alkhyeli, M. and
+  Alghool, S. (2025). The Impact of Artificial Intelligence on Fresh
+  Graduate Labor Demand: A Theoretical and Empirical Analysis with
+  Industry and Firm Heterogeneity. *2025 Global Congress on Emerging
+  Technologies (GCET)*, 181-190, IEEE.
+  [doi:10.1109/GCET68529.2025.11450624](https://doi.org/10.1109/GCET68529.2025.11450624)
+- Niankara, I. and Gnegne, Y. (2025). Mapping the Intellectual Structure
+  and Emerging Trends in Artificial Intelligence Applications to Social
+  Network Analysis: A Bibliometric and Network Perspective (2010-2024).
+  *2025 12th International Conference on Social Networks Analysis,
+  Management and Security (SNAMS)*, 124-131, IEEE.
+  [doi:10.1109/SNAMS67467.2025.11391230](https://doi.org/10.1109/SNAMS67467.2025.11391230)
+- Niankara, I. (2024). Evaluating the influence of digital strategy on
+  the interplay between quality certification and sales performance
+  using data science and machine learning algorithms. *Journal of Open
+  Innovation: Technology, Market, and Complexity*, 10(3), 100354.
+  [doi:10.1016/j.joitmc.2024.100354](https://doi.org/10.1016/j.joitmc.2024.100354)
+- Niankara, I. (2023). The impact of financial inclusion on digital
+  payment solution uptake within the Gulf Cooperation Council Economies.
+  *International Journal of Innovation Studies*, 7(1), 1-17.
+  [doi:10.1016/j.ijis.2022.09.004](https://doi.org/10.1016/j.ijis.2022.09.004)
+- Niankara, I. and Traoret, R. I. (2023). Towards an encompassing
+  concept of remittance in the digital era: Assessing the role of formal
+  banking and mobile money accounting in its spatial flow. *Journal of
+  Open Innovation: Technology, Market, and Complexity*, 9(3), 100107.
+  [doi:10.1016/j.joitmc.2023.100107](https://doi.org/10.1016/j.joitmc.2023.100107)
+- Niankara, I. (2022). Sustainability through open data sharing and
+  reuse in the Digital Economy. *2022 International Arab Conference on
+  Information Technology (ACIT)*, 1-11, IEEE.
+  [doi:10.1109/ACIT57182.2022.9994191](https://doi.org/10.1109/ACIT57182.2022.9994191)
+- Niankara, I. (2022). Empirical Analysis of the Global Supply and
+  Demand of Entrepreneurial Finance: A Random Utility Theory
+  Perspective. *Journal of Open Innovation: Technology, Market, and
+  Complexity*, 8(1), 26.
+  [doi:10.3390/joitmc8010026](https://doi.org/10.3390/joitmc8010026)
+- Niankara, I. (2022). Government and private sectors’ electronic
+  transfer practices and financial inclusion in the economic community
+  of the West African States. *International Journal of Finance &
+  Economics*, 27(4), 4018-4047.
+  [doi:10.1002/ijfe.2357](https://doi.org/10.1002/ijfe.2357)
+
+## Licence and support
+
+GPL-3. Written by Ibrahim Niankara, funded by BRASS Digital Lab. See
+`citation("UAEopenCepa")`.
+
+# Package index
+
+## Start here
+
+- [`example_dataset()`](https://brassbe1982.github.io/UAEopenCepa/reference/example_dataset.md)
+  : A small invented economy, to try the package without GTAP data
+- [`example_result()`](https://brassbe1982.github.io/UAEopenCepa/reference/example_result.md)
+  : A run of the invented economy, to try reports and tables
+
+## Run an agreement
+
+- [`fdi_schedule()`](https://brassbe1982.github.io/UAEopenCepa/reference/tariff_schedule.md)
+  [`tariff_schedule()`](https://brassbe1982.github.io/UAEopenCepa/reference/tariff_schedule.md)
+  [`trade_cost_schedule()`](https://brassbe1982.github.io/UAEopenCepa/reference/tariff_schedule.md)
+  : More investment between two countries, for investment chapters
+- [`run_baseline()`](https://brassbe1982.github.io/UAEopenCepa/reference/run_baseline.md)
+  : Run the baseline: growth with no agreement
+- [`print(`*`<cepa_run>`*`)`](https://brassbe1982.github.io/UAEopenCepa/reference/run_model.md)
+  [`run_model()`](https://brassbe1982.github.io/UAEopenCepa/reference/run_model.md)
+  : Run a trade agreement and compare it with the baseline
+- [`closure_choice()`](https://brassbe1982.github.io/UAEopenCepa/reference/closure_choice.md)
+  : Choose what adjusts in the economy
+- [`fdi_link()`](https://brassbe1982.github.io/UAEopenCepa/reference/fdi_link.md)
+  : How trade agreements change FDI
+- [`agreement_levels()`](https://brassbe1982.github.io/UAEopenCepa/reference/agreement_levels.md)
+  : Build the four levels of an agreement, S1 to S4
+- [`level_checks()`](https://brassbe1982.github.io/UAEopenCepa/reference/level_checks.md)
+  : Check that the four levels of an agreement behave as they should
+
+## Results and reports
+
+- [`level_table()`](https://brassbe1982.github.io/UAEopenCepa/reference/result-tables.md)
+  [`responses_table()`](https://brassbe1982.github.io/UAEopenCepa/reference/result-tables.md)
+  [`sector_table()`](https://brassbe1982.github.io/UAEopenCepa/reference/result-tables.md)
+  [`results_table()`](https://brassbe1982.github.io/UAEopenCepa/reference/result-tables.md)
+  : Tables of one run's results
+- [`write_report()`](https://brassbe1982.github.io/UAEopenCepa/reference/write_report.md)
+  : Write a report about saved runs
+- [`save_run()`](https://brassbe1982.github.io/UAEopenCepa/reference/save_run.md)
+  [`load_runs()`](https://brassbe1982.github.io/UAEopenCepa/reference/save_run.md)
+  : Save a run, and load every saved run in a folder
+
+## How far results can be trusted
+
+- [`add_range()`](https://brassbe1982.github.io/UAEopenCepa/reference/add_range.md)
+  : Add what is needed for a range of results to GETAB-D's baseline
+- [`parameter_sets()`](https://brassbe1982.github.io/UAEopenCepa/reference/parameter_sets.md)
+  [`solve_sets()`](https://brassbe1982.github.io/UAEopenCepa/reference/parameter_sets.md)
+  [`result_range()`](https://brassbe1982.github.io/UAEopenCepa/reference/parameter_sets.md)
+  : How wide the results are, given what is not known about the
+  responses
+- [`estimate_trade_response()`](https://brassbe1982.github.io/UAEopenCepa/reference/estimate_trade_response.md)
+  [`estimate_investor_response()`](https://brassbe1982.github.io/UAEopenCepa/reference/estimate_trade_response.md)
+  : Estimate how strongly trade and direct investors respond
+- [`score_forecasts()`](https://brassbe1982.github.io/UAEopenCepa/reference/score_forecasts.md)
+  : Score forecasts of trade or investment against what happened
+
+## Real data
+
+- [`save_source()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_dataset.md)
+  [`load_source()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_dataset.md)
+  [`build_dataset()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_dataset.md)
+  [`read_source()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_dataset.md)
+  : Build a GTAP-RD dataset from the full GTAP 10 data base
+- [`build_gdyn_dataset()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_gdyn_dataset.md)
+  : Build a GDyn dataset next to a GTAP-RD dataset
+- [`build_getabd_dataset()`](https://brassbe1982.github.io/UAEopenCepa/reference/build_getabd_dataset.md)
+  : Build a GETAB-D dataset next to those of GTAP-RD and GDyn
+- [`load_dataset()`](https://brassbe1982.github.io/UAEopenCepa/reference/load_dataset.md)
+  : Load a GTAP-RD model and its data
+- [`read_mapping()`](https://brassbe1982.github.io/UAEopenCepa/reference/read_mapping.md)
+  : Read the mapping from GTAP's regions and sectors to the model's
+- [`check_grouping()`](https://brassbe1982.github.io/UAEopenCepa/reference/check_grouping.md)
+  : Check a user's own regions and sectors
+- [`check_accounts()`](https://brassbe1982.github.io/UAEopenCepa/reference/check_accounts.md)
+  : Check that a dataset's accounts balance
+- [`growth_from_ssp()`](https://brassbe1982.github.io/UAEopenCepa/reference/growth_from_ssp.md)
+  : Yearly growth rates from SSP projections, for a baseline
+- [`correct_uae_oil()`](https://brassbe1982.github.io/UAEopenCepa/reference/correct_uae_oil.md)
+  : Correct where the UAE's crude oil goes in the GTAP 10 data for 2014
+
+## Published tariff schedules
+
+- [`schedule_from_lines()`](https://brassbe1982.github.io/UAEopenCepa/reference/schedule_from_lines.md)
+  [`sector_flows()`](https://brassbe1982.github.io/UAEopenCepa/reference/schedule_from_lines.md)
+  : Turn a product-level tariff schedule into cuts for the model
+- [`join_schedules()`](https://brassbe1982.github.io/UAEopenCepa/reference/join_schedules.md)
+  : Join the cuts of several countries that are one region in the model
+- [`convert_schedules()`](https://brassbe1982.github.io/UAEopenCepa/reference/convert_schedules.md)
+  [`published_agreements()`](https://brassbe1982.github.io/UAEopenCepa/reference/convert_schedules.md)
+  [`published_cuts()`](https://brassbe1982.github.io/UAEopenCepa/reference/convert_schedules.md)
+  : Convert a scenario's changes to other regions and sectors
+
+## The solver
+
+Read and solve any model written in the TABLO language.
+
+- [`tablo_read()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`new_memory()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`tablo_load()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`var_index()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`tablo_closure()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`tablo_solve()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`get_result()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  [`tablo_next_files()`](https://brassbe1982.github.io/UAEopenCepa/reference/tablo.md)
+  : Read and solve a model written in the TABLO language
+
+## Background
+
+- [`related_publications()`](https://brassbe1982.github.io/UAEopenCepa/reference/related_publications.md)
+  : Related publications by the author
+
+# Articles
+
+### Tutorials
+
+- [How far can the results be
+  trusted?](https://brassbe1982.github.io/UAEopenCepa/articles/uncertainty.md):
+- [From a published tariff schedule to cuts by
+  sector](https://brassbe1982.github.io/UAEopenCepa/articles/schedules.md):
+- [Real data, other models and other
+  countries](https://brassbe1982.github.io/UAEopenCepa/articles/own-data.md):

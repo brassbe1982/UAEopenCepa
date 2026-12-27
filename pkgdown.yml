@@ -1,0 +1,12 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  own-data: own-data.html
+  schedules: schedules.html
+  UAEopenCepa: UAEopenCepa.html
+  uncertainty: uncertainty.html
+last_built: 2026-12-27T09:13Z
+urls:
+  reference: https://brassbe1982.github.io/UAEopenCepa/reference
+  article: https://brassbe1982.github.io/UAEopenCepa/articles
