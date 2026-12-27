@@ -7,6 +7,7 @@ both_models <- function() {
 }
 
 test_that("a report on both models names them and gives the limits of each", {
+  skip_without_report_packages()
   runs <- both_models()
   blocks <- report_content(runs, "uae", 2026)
   text <- paste(unlist(blocks), collapse = " ")

@@ -70,6 +70,7 @@ test_that("the run in the package is the one that its script makes", {
 })
 
 test_that("reports on the invented economy name its country, never the UAE", {
+  skip_without_report_packages()
   run <- example_result()
   text <- paste(unlist(report_content(list(A = run), "alba", 2030)), collapse = " ")
   expect_match(text, "Alba")

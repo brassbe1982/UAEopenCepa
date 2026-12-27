@@ -1,3 +1,7 @@
+# UAEopenCepa 1.0.3
+
+* The tests of reports are skipped where the suggested packages for reports are not installed.
+
 # UAEopenCepa 1.0.2
 
 * `related_publications()` lists related work by the author, with DOI links.

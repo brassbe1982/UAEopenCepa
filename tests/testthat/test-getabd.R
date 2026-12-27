@@ -27,6 +27,7 @@ example_getabd_run <- function(name = "C") {
 }
 
 test_that("a report on three models names them, their rules and their limits", {
+  skip_without_report_packages()
   runs <- list(A = example_run("A"), B = example_run("B", 20), C = example_getabd_run())
   runs$B$model <- "GDyn"
   expect_match(models_note(runs), "three models, GTAP-RD, GDyn and GETAB-D. All start", fixed = TRUE)
@@ -43,6 +44,7 @@ test_that("a report on three models names them, their rules and their limits", {
 })
 
 test_that("a report on GETAB-D shows people, the range and FDI by country only", {
+  skip_without_report_packages()
   run <- example_getabd_run()
   text <- paste(unlist(report_content(list(C = run), "uae", 2026)), collapse = " ")
   expect_match(text, "Real GDP per person is 2.00% above the baseline", fixed = TRUE)

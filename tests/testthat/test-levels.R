@@ -93,6 +93,7 @@ test_that("good runs pass the checks and faulty ones do not", {
 })
 
 test_that("a report on the four levels has their table and checks", {
+  skip_without_report_packages()
   blocks <- report_content(level_runs(), "uae", 2026)
   titles <- vapply(Filter(function(b) b$type == "heading", blocks), `[[`, "", "text")
   expect_true("Four levels of the agreement" %in% titles)

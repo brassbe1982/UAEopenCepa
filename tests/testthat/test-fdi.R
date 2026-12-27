@@ -61,6 +61,7 @@ test_that("wrong settings are refused", {
 })
 
 test_that("reports show foreign investment, and say so when a run has none", {
+  skip_without_report_packages()
   with <- report_content(list(A = example_fdi_run("A")), "uae", 2026)
   captions <- unlist(lapply(with, `[[`, "caption"))
   expect_true("FDI in the United Arab Emirates in 2026 from its partners, USD million" %in% captions)
@@ -94,6 +95,7 @@ test_that("extra investment raises capital by the amount asked for", {
 })
 
 test_that("every starting figure has a source, and gaps are not shown as zero", {
+  skip_without_report_packages()
   p <- fdi_pairs()
   expect_true(all(p$basis %in% names(FDI_BASIS)))
   expect_true(all(is.na(p$stock[p$basis == "none"])))

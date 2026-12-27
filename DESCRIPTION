@@ -1,6 +1,6 @@
 Package: UAEopenCepa
 Title: Dynamic General Equilibrium Analysis of Trade Agreements
-Version: 1.0.2
+Version: 1.0.3
 Authors@R: c(
     person("Ibrahim", "Niankara", email = "Ibrahim.niankara@aau.ac.ae", role = c("aut", "cre", "cph")),
     person("BRASS Digital Lab", role = "fnd",

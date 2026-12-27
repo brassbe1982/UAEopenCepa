@@ -1,6 +1,7 @@
 text_of <- function(blocks) unlist(lapply(blocks, function(b) c(b$text, b$caption, unlist(b$data))))
 
 test_that("the report's figures are those of the run", {
+  skip_without_report_packages()
   blocks <- report_content(list(A = example_run("A")), "uae", 2026, "Hello\n\nthere")
   all <- text_of(blocks)
   expect_true(all(c("Hello", "there") %in% all))
@@ -14,6 +15,7 @@ test_that("the report's figures are those of the run", {
 })
 
 test_that("a fall and a very small change are described correctly", {
+  skip_without_report_packages()
   all <- text_of(report_content(list(example_run("Down", -5), example_run("Same", 0)), "uae", 2026))
   expect_match(all, "Down: real GDP is 5.00% (USD 50 million) below the baseline", fixed = TRUE, all = FALSE)
   expect_match(all, "Same: real GDP is the same as the baseline", fixed = TRUE, all = FALSE)
@@ -28,6 +30,7 @@ test_that("a change in both directions takes one row", {
 })
 
 test_that("a long list of changes goes at the end of the report", {
+  skip_without_report_packages()
   captions <- function(n) {
     runs <- lapply(paste("Run", seq_len(n)), example_run)
     unlist(lapply(finish_report(report_content(runs, "uae", 2026), runs), `[[`, "caption"))
@@ -38,6 +41,7 @@ test_that("a long list of changes goes at the end of the report", {
 })
 
 test_that("a report has numbered chapters, tables and figures, and a source for each", {
+  skip_without_report_packages()
   runs <- list(A = example_run("A"), B = example_run("B", 3))
   blocks <- finish_report(report_content(runs, "uae", 2026), runs)
   type <- vapply(blocks, `[[`, "", "type")
@@ -54,6 +58,7 @@ test_that("a report has numbered chapters, tables and figures, and a source for 
 })
 
 test_that("the cover names who the report is for, and slides leave out the long annexes", {
+  skip_without_report_packages()
   file <- withr::local_tempfile(fileext = ".docx")
   write_report(list(A = example_run("A")), file, "uae", 2026, author = "Me", prepared_for = "The minister & team", marking = "Internal")
   words <- officer::docx_summary(officer::read_docx(file))$text
@@ -66,6 +71,7 @@ test_that("the cover names who the report is for, and slides leave out the long 
 })
 
 test_that("every file type is written, with the user's text escaped", {
+  skip_without_report_packages()
   runs <- list(A = example_run("A"), B = example_run("B", -2))
   for (type in c("docx", "pptx", "xlsx")) {
     file <- withr::local_tempfile(fileext = paste0(".", type))
@@ -89,6 +95,7 @@ test_that("reports refuse mixed datasets, wrong years and wrong file types", {
 })
 
 test_that("a very small effect gives its size, and products that do not change are left out", {
+  skip_without_report_packages()
   run <- example_run("Tiny", 0.0006)
   run$results$baseline <- run$results$baseline * 1000
   run$results$change <- run$results$change * 1000

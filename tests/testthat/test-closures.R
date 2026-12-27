@@ -18,6 +18,7 @@ test_that("a closure that cannot be used is refused", {
 })
 
 test_that("reports name the rules, and only claim a fixed workforce where it holds", {
+  skip_without_report_packages()
   runs <- list(A = example_run("A"), B = example_run("B", 20))
   runs$B$closure <- closure_choice(labour = "uae")
   expect_equal(series_names(runs), c("A [GTAP-RD]", "B [GTAP-RD, UAE workforce adjusts]"))

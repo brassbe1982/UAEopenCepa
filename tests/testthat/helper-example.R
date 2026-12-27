@@ -52,3 +52,8 @@ sample_dataset <- function() {
   skip_if(!nzchar(folder), "Set CEPA_GTAPRD to the GTAP-RD folder to run the model tests")
   load_dataset(folder, "Sample", 2011)
 }
+
+# Reports need packages that are only suggested. CRAN also tests without them.
+skip_without_report_packages <- function() {
+  for (package in c("ggplot2", "flextable", "officer", "htmltools", "writexl", "withr")) skip_if_not_installed(package)
+}
