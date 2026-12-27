@@ -59,9 +59,9 @@ Solves the model year by year with the changes in \code{schedules}, and compares
 with the baseline.
 }
 \examples{
-economy <- example_dataset(years = 2025:2027)
+economy <- example_dataset(years = 2025:2026)
 quiet <- function(...) NULL
-baseline <- run_baseline(economy, 2025:2027, progress = quiet)
+baseline <- run_baseline(economy, 2025:2026, progress = quiet)
 cuts <- rbind(tariff_schedule("boreal", "alba", start = 2026),
               tariff_schedule("alba", "boreal", start = 2026))
 run <- run_model(economy, baseline, cuts, "Free trade with Boreal", progress = quiet)

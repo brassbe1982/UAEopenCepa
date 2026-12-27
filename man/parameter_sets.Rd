@@ -82,7 +82,7 @@ between home and abroad, \code{TH1}), \code{hosts} (their choice among hosts, \c
 }
 \examples{
 set.seed(7)
-sets <- parameter_sets(12)
+sets <- parameter_sets(4)
 head(sets, 3)
 \donttest{
 economy <- example_dataset(years = 2025:2028)

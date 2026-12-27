@@ -26,8 +26,8 @@ runs the model again with that productivity and no agreement, the way every
 scenario runs, so that the difference between the two holds no rounding error.
 }
 \examples{
-economy <- example_dataset(years = 2025:2027)
-baseline <- run_baseline(economy, 2025:2027, progress = function(...) NULL)
+economy <- example_dataset(years = 2025:2026)
+baseline <- run_baseline(economy, 2025:2026, progress = function(...) NULL)
 # Real GDP, USD million
 sapply(baseline$levels, `[[`, "gdp")
 }

@@ -12,8 +12,8 @@
 #'   found, and the years, for run_model()
 #' @export
 #' @examples
-#' economy <- example_dataset(years = 2025:2027)
-#' baseline <- run_baseline(economy, 2025:2027, progress = function(...) NULL)
+#' economy <- example_dataset(years = 2025:2026)
+#' baseline <- run_baseline(economy, 2025:2026, progress = function(...) NULL)
 #' # Real GDP, USD million
 #' sapply(baseline$levels, `[[`, "gdp")
 run_baseline <- function(dataset, years, steps = c(2, 4), progress = message) {
@@ -51,9 +51,9 @@ run_baseline <- function(dataset, years, steps = c(2, 4), progress = message) {
 #' @seealso save_run(), write_report(), agreement_levels()
 #' @export
 #' @examples
-#' economy <- example_dataset(years = 2025:2027)
+#' economy <- example_dataset(years = 2025:2026)
 #' quiet <- function(...) NULL
-#' baseline <- run_baseline(economy, 2025:2027, progress = quiet)
+#' baseline <- run_baseline(economy, 2025:2026, progress = quiet)
 #' cuts <- rbind(tariff_schedule("boreal", "alba", start = 2026),
 #'               tariff_schedule("alba", "boreal", start = 2026))
 #' run <- run_model(economy, baseline, cuts, "Free trade with Boreal", progress = quiet)

@@ -105,7 +105,7 @@ RESPONSE_SPREAD <- c(trade = 0.25, home = 0.8, hosts = 0.63, returns = 0.35, mig
 #' @export
 #' @examples
 #' set.seed(7)
-#' sets <- parameter_sets(12)
+#' sets <- parameter_sets(4)
 #' head(sets, 3)
 #' \donttest{
 #' economy <- example_dataset(years = 2025:2028)

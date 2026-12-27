@@ -1,6 +1,7 @@
 # UAEopenCepa 1.0.3
 
 * The tests of reports are skipped where the suggested packages for reports are not installed.
+* The examples of `run_baseline()` and `run_model()` are shorter.
 
 # UAEopenCepa 1.0.2
 
