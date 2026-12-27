@@ -82,12 +82,12 @@ between home and abroad, \code{TH1}), \code{hosts} (their choice among hosts, \c
 }
 \examples{
 set.seed(7)
-sets <- parameter_sets(4)
+sets <- parameter_sets(8)
 head(sets, 3)
 \donttest{
-economy <- example_dataset(years = 2025:2028)
+economy <- example_dataset(years = 2025:2026)
 cuts <- tariff_schedule("boreal", "alba", start = 2026)
-solved <- solve_sets(economy, cuts, 2025:2028, sets, progress = function(...) NULL)
-result_range(solved, "alba", 2028)
+solved <- solve_sets(economy, cuts, 2025:2026, sets, progress = function(...) NULL)
+result_range(solved, "alba", 2026)
 }
 }
